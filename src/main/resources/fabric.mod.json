@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "hardermobs",
+	"version": "${version}",
+	"name": "Harder Mobs",
+	"description": "Arms, armors and buffs vanilla mobs so the overworld stays dangerous after you gear up, while keeping the vanilla feel.",
+	"authors": ["mohymin-i"],
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.hardermobs.HarderMobs"]
+	},
+	"mixins": ["hardermobs.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

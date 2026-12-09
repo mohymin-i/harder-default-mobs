@@ -1,0 +1,13 @@
+{
+	"schemaVersion": 1,
+	"id": "hardermobs-test",
+	"version": "1.0.0",
+	"name": "Harder Mobs Game Tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": ["com.hardermobs.test.HarderMobsGameTests"]
+	},
+	"depends": {
+		"hardermobs": "*"
+	}
+}

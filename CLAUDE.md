@@ -13,9 +13,16 @@ Mob drops will be altered so that mobs drop better loot - creepers will drop mor
 The ultimate goal of this mod is to bring an element of challenge to the game. Once players have geared up and gotten maxxed out enchantments, it is relatively trivial for the player to deal with enemies the overworld. This mod seeks to change that. 
 ## Setup
 
-Once a Minecraft modding framework is chosen (e.g., Fabric, Forge, NeoForge), populate `project-spec.txt` with goals and add the relevant scaffolding. Typical mod project commands will then be:
+Fabric mod for Minecraft 26.4 (unobfuscated, Mojang names), Java 25. Gradle downloads JDK 25 itself (`gradle/gradle-daemon-jvm.properties`). The design lives in `project-spec.md`; keep it in sync with the code.
 
-- **Build**: `./gradlew build`
-- **Run game with mod**: `./gradlew runClient`
-- **Run tests**: `./gradlew test`
-- **Run a single test**: `./gradlew test --tests "com.example.TestClass.testMethod"`
+- **Build** (also runs unit tests and in-game tests): `./gradlew build`
+- **Run game with mod**: `./gradlew runClient` (or `./gradlew runServer`)
+- **Unit tests** (pure logic in `com.hardermobs.logic`): `./gradlew test`
+- **Single unit test**: `./gradlew test --tests "com.hardermobs.logic.CritTest.chanceRisesFromTwoToTenPercent"`
+- **In-game tests** (headless server, `src/gametest`): `./gradlew runGameTest`. Spawn test mobs with the `spawnNatural` helper, not `helper.spawn`: Fabric reports the reason passed to `EntityType.create`, and `helper.spawn` always uses STRUCTURE.
+
+Code layout (`src/main/java/com/hardermobs`):
+- `logic/`: pure probability and scaling math, unit-tested without Minecraft.
+- `mob/`: spawn-time gear, effects, mounts and drops. `MobEnhancer` is the entry point.
+- `combat/RandomCrits`, `day/` (saved day counter), `command/`, `config/`.
+- `mixin/`: vanilla hooks. Never add, remove or swap a mob's hand items from inside a Goal: on skeletons that rebuilds the goal list while it is being iterated, which crashes the server.

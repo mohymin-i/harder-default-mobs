@@ -1,0 +1,21 @@
+{
+	"required": true,
+	"package": "com.hardermobs.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"mixins": [
+		"AbstractSkeletonMixin",
+		"AnimalMixin",
+		"BreakDoorGoalMixin",
+		"CreeperAccessor",
+		"LivingEntityMixin",
+		"MobCategoryMixin",
+		"MobMixin",
+		"VillagerHostilesSensorMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}
