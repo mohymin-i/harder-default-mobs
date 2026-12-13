@@ -48,15 +48,23 @@ public final class MeleeBackup {
 		return targetValid && distSqr <= SWITCH_TO_MELEE_DISTANCE * SWITCH_TO_MELEE_DISTANCE;
 	}
 
-	/** Swaps main and off hand. Setting a skeleton's hand items makes vanilla pick the matching attack goal. */
+	/**
+	 * Swaps main and off hand, with their drop chances (drop chances belong to slots, so a picked-up item
+	 * would otherwise lose its guaranteed drop and the generated weapon would gain it). Setting a
+	 * skeleton's hand items makes vanilla pick the matching attack goal.
+	 */
 	public static void swapHands(AbstractSkeleton skeleton) {
 		if (skeleton.isUsingItem()) {
 			skeleton.stopUsingItem(); // abandon a half-drawn bow
 		}
 		ItemStack main = skeleton.getMainHandItem();
 		ItemStack off = skeleton.getOffhandItem();
+		float mainDropChance = skeleton.getDropChances().byEquipment(EquipmentSlot.MAINHAND);
+		float offDropChance = skeleton.getDropChances().byEquipment(EquipmentSlot.OFFHAND);
 		skeleton.setItemSlot(EquipmentSlot.MAINHAND, off);
 		skeleton.setItemSlot(EquipmentSlot.OFFHAND, main);
+		skeleton.setDropChance(EquipmentSlot.MAINHAND, offDropChance);
+		skeleton.setDropChance(EquipmentSlot.OFFHAND, mainDropChance);
 		skeleton.reassessWeaponGoal();
 	}
 }

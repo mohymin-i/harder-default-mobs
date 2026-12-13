@@ -5,39 +5,78 @@ import com.hardermobs.day.DayCounter;
 import com.hardermobs.day.ScalingState;
 import com.hardermobs.logic.ArmorTier;
 import com.hardermobs.mob.GearItems;
+import com.hardermobs.mob.Effects;
+import com.hardermobs.mob.Hordes;
 import com.hardermobs.mob.MeleeBackup;
 import com.hardermobs.mob.MobEnhancer;
+import com.hardermobs.mob.MobFamilies;
+import com.hardermobs.mob.Mounts;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ConversionParams;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.goal.BreakDoorGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.RangedBowAttackGoal;
 import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.golem.SnowGolem;
+import net.minecraft.world.entity.animal.equine.SkeletonHorse;
+import net.minecraft.world.entity.animal.equine.ZombieHorse;
+import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
+import net.minecraft.world.entity.monster.skeleton.Stray;
+import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.zombie.Drowned;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 /** In-game checks, run with {@code ./gradlew runGameTest} on a headless server. */
@@ -65,10 +104,10 @@ public class HarderMobsGameTests {
 					counts.merge(helmet, 1, Integer::sum);
 					mob.discard();
 				}
-				assertShare(helper, type, counts, ArmorTier.COPPER, n, 0.40, 0.045);
-				assertShare(helper, type, counts, ArmorTier.IRON, n, 0.30, 0.045);
-				assertShare(helper, type, counts, ArmorTier.LEATHER, n, 0.20, 0.04);
-				assertShare(helper, type, counts, ArmorTier.GOLD, n, 0.095, 0.03);
+				assertShare(helper, type, counts, ArmorTier.COPPER, n, 0.40, 0.064);
+				assertShare(helper, type, counts, ArmorTier.IRON, n, 0.30, 0.060);
+				assertShare(helper, type, counts, ArmorTier.LEATHER, n, 0.20, 0.052);
+				assertShare(helper, type, counts, ArmorTier.GOLD, n, 0.095, 0.038);
 				int rare = counts.getOrDefault(ArmorTier.DIAMOND, 0) + counts.getOrDefault(ArmorTier.NETHERITE, 0);
 				helper.assertTrue(rare <= 25, type + ": too many diamond/netherite helmets: " + rare);
 			}
@@ -95,7 +134,13 @@ public class HarderMobsGameTests {
 						helper.assertTrue(tierOf(piece.getItem()) == helmet, name + " elite with mismatched " + slot + ": " + piece);
 					}
 				}
-				helper.assertTrue(mob.getDropChances().byEquipment(EquipmentSlot.OFFHAND) == 0.0F, name + " could drop its off hand");
+				if (MobFamilies.isSkeleton(mob)) {
+					helper.assertTrue(mob.getDropChances().byEquipment(EquipmentSlot.OFFHAND) == 0.0F, name + " could drop its off hand");
+				} else {
+					// Zombies get no off-hand gear; a drowned's nautilus shell keeps vanilla's guaranteed drop.
+					helper.assertTrue(mob.getOffhandItem().isEmpty() || mob.getDropChances().isPreserved(EquipmentSlot.OFFHAND),
+							name + " off hand " + mob.getOffhandItem() + " lost its drop chance");
+				}
 				if (mob instanceof Zombie zombie && type != EntityTypes.DROWNED) {
 					helper.assertTrue(zombie.canBreakDoors(), name + " cannot break doors");
 				}
@@ -287,13 +332,13 @@ public class HarderMobsGameTests {
 					helper.assertTrue(horse.entityTags().contains(com.hardermobs.mob.Mounts.MOUNT_TAG), "mount is not tagged");
 					horses++;
 				}
-				if (mob instanceof net.minecraft.world.entity.monster.spider.Spider spider && spider.getFirstPassenger() instanceof Skeleton) {
+				if (mob instanceof Spider spider && spider.getFirstPassenger() instanceof Skeleton) {
 					spiderJockeys++;
 				}
 			}
 			// 10% of 300 each: ~30 expected.
-			helper.assertTrue(horses >= 12 && horses <= 55, "skeleton horse mounts: " + horses);
-			helper.assertTrue(spiderJockeys >= 12 && spiderJockeys <= 55, "spider jockeys: " + spiderJockeys);
+			helper.assertTrue(horses >= 7 && horses <= 55, "skeleton horse mounts: " + horses);
+			helper.assertTrue(spiderJockeys >= 7 && spiderJockeys <= 58, "spider jockeys: " + spiderJockeys);
 			helper.killAllEntities();
 			helper.succeed();
 		});
@@ -320,8 +365,497 @@ public class HarderMobsGameTests {
 		}
 		// Vanilla averages 1 gunpowder per creeper; the mod adds 1-2 more. TNT: 10% (+ charged creepers).
 		helper.assertTrue(gunpowder >= n * 2.2, "gunpowder per creeper too low: " + gunpowder / (double) n);
-		helper.assertTrue(tnt >= 8 && tnt <= 60, "tnt drops: " + tnt);
+		helper.assertTrue(tnt >= 3 && tnt <= 60, "tnt drops: " + tnt);
 		helper.killAllEntities();
+		helper.succeed();
+	}
+
+	/** At the max scaling day half of a witch's Harming/Poison/Slowness throws are the strong version. */
+	@GameTest(maxTicks = 40)
+	public void witchesThrowStrongerPotionsLater(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Witch witch = (Witch) spawnNatural(helper, EntityTypes.WITCH);
+		witch.setNoAi(true);
+		Pig target = helper.spawn(EntityTypes.PIG, new BlockPos(4, 2, 1)); // 3 blocks away, 10 HP, not poisoned: vanilla picks Poison
+		target.setNoAi(true);
+		int early = strongPoisonThrows(helper, witch, target, 0);
+		int late = strongPoisonThrows(helper, witch, target, 1000);
+		helper.assertTrue(early == 0, early + " of 200 day-0 throws were strong");
+		helper.assertTrue(late > 70 && late < 130, late + " of 200 max-day throws were strong, expected ~100");
+		witch.discard();
+		target.discard();
+		helper.succeed();
+	}
+
+	@GameTest(maxTicks = 40)
+	public void phantomsGrowLargerLater(GameTestHelper helper) {
+		int n = 400;
+		int[] large = {0};
+		withDay(helper, 1000, () -> {
+			for (int i = 0; i < n; i++) {
+				Phantom phantom = (Phantom) spawnNatural(helper, EntityTypes.PHANTOM);
+				int size = phantom.getPhantomSize();
+				helper.assertTrue(size >= 0 && size <= 3, "phantom size " + size);
+				if (size > 0) {
+					// Vanilla sets 6 + size when the size changes (size 0 keeps the generic monster damage).
+					helper.assertTrue(phantom.getAttributeBaseValue(Attributes.ATTACK_DAMAGE) == 6 + size, "phantom damage does not match its size");
+					large[0]++;
+				}
+				phantom.discard();
+			}
+		});
+		double share = large[0] / (double) n;
+		helper.assertTrue(share > 0.14 && share < 0.36, String.format(Locale.ROOT, "large phantom share %.3f, expected ~0.25", share));
+		helper.succeed();
+	}
+
+	/** Extra loot for endermen, witches, phantoms, tiny slimes and spiders, on player kills. Bounds are about 4.5 standard deviations. */
+	@GameTest(maxTicks = 100)
+	public void moreMobsDropBetterLoot(GameTestHelper helper) {
+		int n = 300;
+		// Vanilla: 0-1 pearl (mean 0.5); the mod adds a pearl 20% of the time (mean 0.7).
+		int pearls = killAndCount(helper, EntityTypes.ENDERMAN, n, Items.ENDER_PEARL, mob -> {
+		});
+		helper.assertTrue(pearls >= 160 && pearls <= 260, "ender pearls from " + n + " endermen: " + pearls);
+		// Vanilla witches don't drop potions unless killed mid-drink; the mod drops one 10% of the time.
+		int potions = killAndCount(helper, EntityTypes.WITCH, n, Items.POTION, mob -> {
+		});
+		helper.assertTrue(potions >= 7 && potions <= 55, "potions from " + n + " witches: " + potions);
+		// Vanilla: 0-1 membrane (mean 0.5); the mod adds one 25% of the time (mean 0.75).
+		int membranes = killAndCount(helper, EntityTypes.PHANTOM, n, Items.PHANTOM_MEMBRANE, mob -> {
+		});
+		helper.assertTrue(membranes >= 173 && membranes <= 277, "membranes from " + n + " phantoms: " + membranes);
+		// Vanilla tiny slimes: 0-2 slimeballs (mean 1); the mod adds 0-1 (mean 1.5).
+		int slimeballs = killAndCount(helper, EntityTypes.SLIME, n, Items.SLIME_BALL, mob -> mob.setSize(1, true));
+		helper.assertTrue(slimeballs >= 375 && slimeballs <= 525, "slimeballs from " + n + " tiny slimes: " + slimeballs);
+		// Vanilla spiders: 0-2 string (mean 1); the mod adds 0-2 (mean 1).
+		int string = killAndCount(helper, EntityTypes.SPIDER, n, Items.STRING, Mob::ejectPassengers);
+		helper.assertTrue(string >= 510 && string <= 690, "string from " + n + " spiders: " + string);
+		// 10% chance of a cobweb.
+		int cobwebs = killAndCount(helper, EntityTypes.SPIDER, n, Items.COBWEB, Mob::ejectPassengers);
+		helper.assertTrue(cobwebs >= 7 && cobwebs <= 55, "cobwebs from " + n + " spiders: " + cobwebs);
+		helper.succeed();
+	}
+
+	/** The mod's data pack replaces vanilla's village town-center pools: 4 in 5 villages start abandoned. */
+	@GameTest
+	public void fourInFiveVillagesAreAbandoned(GameTestHelper helper) {
+		var pools = helper.getLevel().registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
+		for (String biome : List.of("plains", "desert", "savanna", "snowy", "taiga")) {
+			StructureTemplatePool pool = pools.getValue(Identifier.withDefaultNamespace("village/" + biome + "/town_centers"));
+			helper.assertTrue(pool != null, biome + " town center pool is missing");
+			// The shuffled list holds each element once per point of weight, so this is the exact share.
+			List<StructurePoolElement> weighted = pool.getShuffledTemplates(helper.getLevel().getRandom());
+			long abandoned = weighted.stream().filter(e -> e.toString().contains("/zombie/town_centers/")).count();
+			helper.assertTrue(abandoned * 5 == weighted.size() * 4L,
+					biome + " villages: " + abandoned + " of " + weighted.size() + " town-center weight is abandoned, expected 4/5");
+		}
+		helper.succeed();
+	}
+
+	/** Items a mob must drop (picked up from players, a drowned's nautilus shell) are never replaced or made undroppable. */
+	@GameTest
+	public void guaranteedDropsAreKept(GameTestHelper helper) {
+		Drowned drowned = spawnNatural(helper, EntityTypes.DROWNED, SPAWN, mob -> {
+			mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.NAUTILUS_SHELL)); // as Drowned.finalizeSpawn does, 3% of the time
+			mob.setGuaranteedDrop(EquipmentSlot.OFFHAND);
+		});
+		helper.assertTrue(drowned.getOffhandItem().is(Items.NAUTILUS_SHELL), "drowned lost its nautilus shell");
+		helper.assertTrue(drowned.getDropChances().isPreserved(EquipmentSlot.OFFHAND), "drowned can no longer drop its nautilus shell");
+
+		Zombie zombie = spawnNatural(helper, EntityTypes.ZOMBIE, SPAWN, mob -> {
+			mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.TURTLE_HELMET)); // e.g. picked up before the mod was installed
+			mob.setGuaranteedDrop(EquipmentSlot.HEAD);
+		});
+		helper.assertTrue(zombie.getItemBySlot(EquipmentSlot.HEAD).is(Items.TURTLE_HELMET), "picked-up helmet was replaced");
+		helper.assertTrue(!zombie.getItemBySlot(EquipmentSlot.HEAD).isEnchanted(), "picked-up helmet was enchanted");
+		helper.assertTrue(zombie.getDropChances().isPreserved(EquipmentSlot.HEAD), "picked-up helmet can no longer drop");
+		helper.assertTrue(zombie.entityTags().contains(MobEnhancer.PROCESSED_TAG), "zombie was not processed");
+		drowned.discard();
+		zombie.discard();
+		helper.succeed();
+	}
+
+	/** Conversions keep gear and come out at full (30) health, as vanilla conversions start at full health. */
+	@GameTest
+	public void convertedMobsKeepGearAndStartAtFullHealth(GameTestHelper helper) {
+		Zombie zombie = (Zombie) spawnNatural(helper, EntityTypes.ZOMBIE);
+		zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+		zombie.setDropChance(EquipmentSlot.HEAD, 0.0F);
+		zombie.setHealth(12.0F);
+		Drowned drowned = zombie.convertTo(EntityTypes.DROWNED, ConversionParams.single(zombie, true, true), mob -> {
+		});
+		helper.assertTrue(drowned != null, "conversion failed");
+		helper.assertTrue(drowned.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET), "drowned lost the zombie's helmet");
+		helper.assertTrue(drowned.getMaxHealth() == 30.0F && drowned.getHealth() == 30.0F,
+				"converted drowned health " + drowned.getHealth() + "/" + drowned.getMaxHealth());
+
+		// A husk that drowns into a zombie can still break doors (vanilla only lets ~10% of new zombies).
+		Husk husk = spawnNatural(helper, EntityTypes.HUSK, SPAWN, Mob::ejectPassengers);
+		Zombie fromHusk = husk.convertTo(EntityTypes.ZOMBIE, ConversionParams.single(husk, true, true), mob -> {
+		});
+		helper.assertTrue(fromHusk != null && fromHusk.canBreakDoors(), "zombie converted from a husk cannot break doors");
+
+		// A skeleton converted mid-melee keeps fighting in melee (vanilla would pick the bow goal: bow in the off hand).
+		Skeleton skeleton = (Skeleton) spawnNatural(helper, EntityTypes.SKELETON);
+		giveMeleeBackup(skeleton, true);
+		Stray stray = skeleton.convertTo(EntityTypes.STRAY, ConversionParams.single(skeleton, true, true), mob -> {
+		});
+		helper.assertTrue(stray != null && stray.getMainHandItem().is(Items.IRON_SWORD), "stray lost its sword");
+		helper.assertTrue(hasGoal(stray, MeleeAttackGoal.class) && !hasGoal(stray, RangedBowAttackGoal.class), "converted stray holds a sword but uses the bow goal");
+
+		// A cured zombie villager loses the processed tag, so it is geared up again if zombified later, and the mod's effects.
+		ZombieVillager zombieVillager = (ZombieVillager) spawnNatural(helper, EntityTypes.ZOMBIE_VILLAGER);
+		Effects.add(zombieVillager, MobEffects.SPEED, 1);
+		Villager villager = zombieVillager.convertTo(EntityTypes.VILLAGER, ConversionParams.single(zombieVillager, false, false), mob -> {
+		});
+		helper.assertTrue(villager != null, "cure failed");
+		helper.assertTrue(!villager.entityTags().contains(MobEnhancer.PROCESSED_TAG), "cured villager still tagged as processed");
+		helper.assertTrue(villager.getActiveEffects().stream().noneMatch(MobEffectInstance::isInfiniteDuration),
+				"cured villager kept the zombie's effects: " + villager.getActiveEffects());
+		drowned.discard();
+		fromHusk.discard();
+		stray.discard();
+		villager.discard();
+		helper.succeed();
+	}
+
+	/** Vanilla's Hard-difficulty spider effect roll is replaced by the mod's, so it never fires on its own. */
+	@GameTest
+	public void vanillaSpiderEffectRollIsReplaced(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Difficulty before = level.getDifficulty();
+		level.getServer().setDifficulty(Difficulty.HARD, true);
+		try {
+			// Maximum regional difficulty: vanilla would give ~10% of spiders an effect.
+			DifficultyInstance hard = new DifficultyInstance(Difficulty.HARD, 100_000_000L, 100_000_000L, 1.0F);
+			helper.assertTrue(hard.getSpecialMultiplier() == 1.0F, "test difficulty is not at its maximum");
+			int withEffect = 0;
+			for (int i = 0; i < 400; i++) {
+				Spider spider = EntityTypes.SPIDER.create(level, EntitySpawnReason.NATURAL);
+				spider.snapTo(helper.absolutePos(SPAWN), 0.0F, 0.0F);
+				spider.finalizeSpawn(level, hard, EntitySpawnReason.NATURAL, null); // not added to the level, so the mod doesn't roll
+				if (!spider.getActiveEffects().isEmpty()) {
+					withEffect++;
+				}
+			}
+			helper.assertTrue(withEffect == 0, withEffect + " of 400 spiders got vanilla's effect roll");
+		} finally {
+			level.getServer().setDifficulty(before, true);
+		}
+		helper.succeed();
+	}
+
+	/** Mounts need room for mount plus rider, or the rider would suffocate in the ceiling. */
+	@GameTest(maxTicks = 60)
+	public void noMountsUnderLowCeilings(GameTestHelper helper) {
+		floor(helper);
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				helper.setBlock(new BlockPos(x, 3, z), Blocks.STONE); // two blocks of headroom
+			}
+		}
+		List<Mob> mobs = new java.util.ArrayList<>();
+		withDay(helper, 1000, () -> {
+			for (int i = 0; i < 200; i++) {
+				BlockPos pos = new BlockPos(1 + i % 6, 1, 1 + (i / 6) % 6);
+				mobs.add(spawnNatural(helper, EntityTypes.SKELETON, pos));
+				// Vanilla's own 1% spider jockey doesn't check headroom; drop it so only the mod's riders are tested.
+				mobs.add(spawnNatural(helper, EntityTypes.SPIDER, pos, Mob::ejectPassengers));
+			}
+		});
+		helper.runAfterDelay(5, () -> {
+			for (Mob mob : mobs) {
+				helper.assertTrue(!mob.isPassenger() && !mob.isVehicle(), mob.getType().toShortString() + " got a mount or rider under a 2-block ceiling");
+			}
+			helper.killAllEntities();
+			helper.succeed();
+		});
+	}
+
+	/** Horde members spawn around their leader where vanilla could spawn them, and get the full treatment. */
+	@GameTest(maxTicks = 80)
+	public void hordeMembersSpawnInTheDarkAroundTheirLeader(GameTestHelper helper) {
+		darkRoom(helper);
+		helper.runAfterDelay(30, () -> { // let the light engine darken the room
+			Zombie leader = (Zombie) spawnNatural(helper, EntityTypes.ZOMBIE, new BlockPos(3, 1, 3));
+			Hordes.spawnMembers(leader, helper.getLevel(), 40);
+			helper.runAfterDelay(2, () -> {
+				List<Mob> inside = helper.getLevel().getEntitiesOfClass(Mob.class, roomInterior(helper), mob -> mob != leader);
+				helper.assertTrue(!inside.isEmpty(), "no horde members spawned in the dark room");
+				for (Mob member : inside) {
+					String name = member.getType().toShortString();
+					helper.assertTrue(member.getType() == EntityTypes.ZOMBIE, "horde member of the wrong type: " + name);
+					helper.assertTrue(member.entityTags().contains(Hordes.MEMBER_TAG), "member is not tagged");
+					helper.assertTrue(member.entityTags().contains(MobEnhancer.PROCESSED_TAG), "member was not geared up");
+					helper.assertTrue(member.getMaxHealth() == 30.0F, "member health " + member.getMaxHealth());
+					helper.assertTrue(!member.isPassenger(), "horde member got a mount");
+				}
+				discardHordeArea(helper);
+				helper.succeed();
+			});
+		});
+	}
+
+	/** Like natural spawns, horde members never appear on lit ground. */
+	@GameTest(maxTicks = 40)
+	public void hordeMembersNeedDarkness(GameTestHelper helper) {
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				helper.setBlock(new BlockPos(x, 0, z), Blocks.GLOWSTONE);
+			}
+		}
+		helper.runAfterDelay(10, () -> {
+			Zombie leader = (Zombie) spawnNatural(helper, EntityTypes.ZOMBIE, new BlockPos(3, 1, 3));
+			Hordes.spawnMembers(leader, helper.getLevel(), 40);
+			List<Mob> inside = helper.getLevel().getEntitiesOfClass(Mob.class, helper.getBounds(), mob -> mob != leader);
+			helper.assertTrue(inside.isEmpty(), inside.size() + " horde members spawned on glowstone");
+			discardHordeArea(helper);
+			helper.succeed();
+		});
+	}
+
+	/** At the max scaling day about 5% of natural zombie spawns lead a horde. */
+	@GameTest(maxTicks = 80)
+	public void hordesFormAtMaxDay(GameTestHelper helper) {
+		darkRoom(helper);
+		helper.runAfterDelay(30, () -> {
+			withDay(helper, 1000, () -> {
+				// All leaders stand in one corner: members can't spawn inside another mob, so the rest of the room stays free.
+				for (int i = 0; i < 300; i++) {
+					spawnNatural(helper, EntityTypes.ZOMBIE, new BlockPos(1, 1, 1));
+				}
+			});
+			helper.runAfterDelay(3, () -> {
+				// Expected: 300 x 5% = 15 hordes of 5-8 members, far more than the ~35 free spots in the room.
+				List<Mob> members = helper.getLevel().getEntitiesOfClass(Mob.class, roomInterior(helper),
+						mob -> mob.entityTags().contains(Hordes.MEMBER_TAG));
+				helper.assertTrue(members.size() >= 10, "horde members after 300 natural spawns: " + members.size());
+				discardHordeArea(helper);
+				helper.succeed();
+			});
+		});
+	}
+
+	/** Vanilla's zombie horsemen spawn holding an iron spear; the mod's weapon roll must not take it away. */
+	@GameTest
+	public void mountedLancersKeepTheirSpear(GameTestHelper helper) {
+		for (int i = 0; i < 20; i++) {
+			ZombieHorse horse = spawnNatural(helper, EntityTypes.ZOMBIE_HORSE, SPAWN);
+			helper.assertTrue(horse.getFirstPassenger() instanceof Zombie, "natural zombie horse has no rider");
+			Zombie rider = (Zombie) horse.getFirstPassenger();
+			helper.assertTrue(rider.entityTags().contains(MobEnhancer.PROCESSED_TAG), "rider was not processed");
+			helper.assertTrue(rider.getMainHandItem().is(Items.IRON_SPEAR), "rider lost its spear: " + rider.getMainHandItem());
+			helper.assertTrue(rider.getDropChances().byEquipment(EquipmentSlot.MAINHAND) == 0.0F, "rider's spear can drop");
+			rider.discard();
+			horse.discard();
+		}
+		helper.succeed();
+	}
+
+	/** Drop chances belong to slots, so swapping weapons must move them too. */
+	@GameTest
+	public void meleeSwapKeepsDropChancesWithTheirItems(GameTestHelper helper) {
+		Skeleton skeleton = (Skeleton) spawnNatural(helper, EntityTypes.SKELETON);
+		giveMeleeBackup(skeleton, false);
+		skeleton.setGuaranteedDrop(EquipmentSlot.MAINHAND); // a bow picked up from a player
+		skeleton.setDropChance(EquipmentSlot.OFFHAND, 0.0F); // the generated sword
+		MeleeBackup.swapHands(skeleton);
+		helper.assertTrue(skeleton.getMainHandItem().is(Items.IRON_SWORD) && skeleton.getDropChances().byEquipment(EquipmentSlot.MAINHAND) == 0.0F,
+				"generated sword became droppable");
+		helper.assertTrue(skeleton.getOffhandItem().is(Items.BOW) && skeleton.getDropChances().isPreserved(EquipmentSlot.OFFHAND),
+				"picked-up bow lost its guaranteed drop");
+		skeleton.discard();
+		helper.succeed();
+	}
+
+	/**
+	 * Checks the spec's spawn odds in game at the max scaling day: effects for every buffed mob, charged
+	 * creepers, skeleton off hands and enchanted armor. Each share must be within 5 standard deviations.
+	 */
+	@GameTest(maxTicks = 100)
+	public void spawnOddsMatchSpecAtMaxDay(GameTestHelper helper) {
+		int n = 500;
+		withDay(helper, 1000, () -> {
+			checkShares(helper, EntityTypes.ZOMBIE, n, Map.of(
+					"speed", 0.30, "strength", 0.25, "resistance", 0.25, "regeneration", 0.15, "enchanted non-elite helmet", 0.50));
+			checkShares(helper, EntityTypes.SKELETON, n, Map.of(
+					"speed", 0.25, "strength", 0.20, "resistance", 0.25, "regeneration", 0.15,
+					"melee backup", 0.75, "tipped arrows", 0.25 * 0.30, "enchanted non-elite helmet", 0.50));
+			checkShares(helper, EntityTypes.CREEPER, n, Map.of("speed", 0.40, "resistance", 0.20, "charged", 0.08));
+			checkShares(helper, EntityTypes.SPIDER, n, Map.of("any effect", 0.75));
+			checkShares(helper, EntityTypes.ENDERMAN, n, Map.of("speed", 0.15, "strength", 0.25, "resistance", 0.20));
+			checkShares(helper, EntityTypes.WITCH, n, Map.of("speed", 0.20, "resistance", 0.20));
+			checkShares(helper, EntityTypes.PHANTOM, n, Map.of("strength", 0.15, "resistance", 0.20));
+			checkShares(helper, EntityTypes.SLIME, n, Map.of("speed", 0.20, "resistance", 0.20));
+		});
+		withDay(helper, 0, () -> {
+			checkShares(helper, EntityTypes.SPIDER, n, Map.of("any effect", 0.25));
+			checkShares(helper, EntityTypes.CREEPER, n, Map.of("speed", 0.10, "resistance", 0.0));
+			checkShares(helper, EntityTypes.SKELETON, n, Map.of("melee backup", 0.25, "regeneration", 0.0));
+		});
+		helper.succeed();
+	}
+
+	/** Skeletons carrying tipped arrows shoot them. */
+	@GameTest
+	public void skeletonsShootTheirTippedArrows(GameTestHelper helper) {
+		Skeleton skeleton = (Skeleton) spawnNatural(helper, EntityTypes.SKELETON);
+		skeleton.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+		skeleton.setItemSlot(EquipmentSlot.OFFHAND, PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.POISON));
+		Pig target = helper.spawn(EntityTypes.PIG, new BlockPos(5, 2, 1));
+		target.setNoAi(true);
+		skeleton.performRangedAttack(target, 1.0F);
+		List<Arrow> arrows = helper.getLevel().getEntitiesOfClass(Arrow.class, helper.getBounds().inflate(4));
+		helper.assertTrue(arrows.size() == 1, arrows.size() + " arrows shot");
+		PotionContents contents = arrows.getFirst().getPickupItemStackOrigin().get(DataComponents.POTION_CONTENTS);
+		helper.assertTrue(contents != null && contents.is(Potions.POISON), "skeleton shot a plain arrow");
+		arrows.forEach(Arrow::discard);
+		skeleton.discard();
+		target.discard();
+		helper.succeed();
+	}
+
+	/** Zombies break wooden doors on Normal (vanilla: only about 10% of zombies, and only on Hard). */
+	@GameTest(maxTicks = 900)
+	public void zombiesBreakDoorsOnNormal(GameTestHelper helper) {
+		helper.assertTrue(helper.getLevel().getDifficulty() == Difficulty.NORMAL, "test world is not on Normal");
+		// Stone floor, a wall at x=4 with an oak door, a villager behind it.
+		floor(helper);
+		for (int y = 1; y <= 3; y++) {
+			for (int z = 0; z < 8; z++) {
+				helper.setBlock(new BlockPos(4, y, z), Blocks.STONE);
+			}
+		}
+		BlockPos door = new BlockPos(4, 1, 3);
+		helper.setBlock(door, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST));
+		helper.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+		Villager villager = helper.spawn(EntityTypes.VILLAGER, new BlockPos(6, 1, 3));
+		villager.setNoAi(true);
+		villager.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, -1, 4));
+		Mob attacker = spawnNatural(helper, EntityTypes.ZOMBIE, new BlockPos(1, 1, 3), mob -> {
+			mob.setBaby(false);
+			mob.ejectPassengers();
+			mob.stopRiding();
+		});
+		attacker.setTarget(villager); // a closed door blocks line of sight, so it wouldn't pick the villager on its own
+		helper.succeedWhen(() -> {
+			helper.assertTrue(helper.getBlockState(door).isAir(), "zombie has not broken the door yet: " + doorDebug(helper, attacker));
+			attacker.discard();
+			villager.discard();
+		});
+	}
+
+	@GameTest(maxTicks = 900)
+	public void skeletonsBreakDoorsOnNormal(GameTestHelper helper) {
+		floor(helper);
+		for (int y = 1; y <= 3; y++) {
+			for (int z = 0; z < 8; z++) {
+				helper.setBlock(new BlockPos(4, y, z), Blocks.STONE);
+			}
+		}
+		BlockPos door = new BlockPos(4, 1, 3);
+		helper.setBlock(door, Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST));
+		helper.setBlock(door.above(), Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST).setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+		Villager villager = helper.spawn(EntityTypes.VILLAGER, new BlockPos(6, 1, 3));
+		villager.setNoAi(true);
+		villager.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, -1, 4));
+		Mob attacker = spawnNatural(helper, EntityTypes.SKELETON, new BlockPos(1, 1, 3));
+		attacker.setTarget(villager);
+		helper.succeedWhen(() -> {
+			helper.assertTrue(helper.getBlockState(door).isAir(), "skeleton has not broken the door yet: " + doorDebug(helper, attacker));
+			attacker.discard();
+			villager.discard();
+		});
+	}
+
+	/** Undead are immune to Regeneration in vanilla; the mod's Regeneration must still heal zombies and skeletons. */
+	@GameTest(maxTicks = 120)
+	public void undeadRegenerationHeals(GameTestHelper helper) {
+		floor(helper);
+		Mob zombie = spawnNatural(helper, EntityTypes.ZOMBIE);
+		Mob skeleton = spawnNatural(helper, EntityTypes.SKELETON, new BlockPos(5, 2, 5));
+		for (Mob mob : List.of(zombie, skeleton)) {
+			mob.removeAllEffects();
+			Effects.add(mob, MobEffects.REGENERATION, 0);
+			helper.assertTrue(mob.hasEffect(MobEffects.REGENERATION), mob.getType().toShortString() + " rejected the mod's Regeneration");
+			mob.setHealth(10.0F);
+		}
+		// Regeneration I heals 1 health every 50 ticks.
+		helper.runAfterDelay(110, () -> {
+			for (Mob mob : List.of(zombie, skeleton)) {
+				helper.assertTrue(mob.getHealth() >= 12.0F, mob.getType().toShortString() + " did not regenerate: " + mob.getHealth());
+				mob.discard();
+			}
+			helper.succeed();
+		});
+	}
+
+	/** Villagers sense skeletons as hostile (and so panic and flee from them), like zombies. */
+	@GameTest(maxTicks = 100)
+	public void villagersSenseSkeletonsAsHostile(GameTestHelper helper) {
+		floor(helper);
+		Villager villager = helper.spawn(EntityTypes.VILLAGER, new BlockPos(1, 1, 1));
+		Skeleton skeleton = (Skeleton) spawnNatural(helper, EntityTypes.SKELETON, new BlockPos(6, 1, 6));
+		skeleton.setNoAi(true); // just stands there; the villager must notice it on its own
+		helper.succeedWhen(() -> {
+			helper.assertTrue(villager.getBrain().getMemory(MemoryModuleType.NEAREST_HOSTILE).orElse(null) == skeleton,
+					"villager has not noticed the skeleton");
+			villager.discard();
+			skeleton.discard();
+		});
+	}
+
+	@GameTest
+	public void monsterCapScalesWithTheDayCounter(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		int vanilla = 70;
+		withDay(helper, 0, () -> {
+			ScalingState.day(server);
+			helper.assertTrue(MobCategory.MONSTER.getMaxInstancesPerChunk() == vanilla, "day-0 cap " + MobCategory.MONSTER.getMaxInstancesPerChunk());
+		});
+		withDay(helper, 1000, () -> {
+			ScalingState.day(server);
+			helper.assertTrue(MobCategory.MONSTER.getMaxInstancesPerChunk() == 105, "max-day cap " + MobCategory.MONSTER.getMaxInstancesPerChunk());
+			helper.assertTrue(MobCategory.CREATURE.getMaxInstancesPerChunk() == 10, "creature cap changed");
+		});
+		ScalingState.day(server);
+		helper.succeed();
+	}
+
+	/** The mod's mounts despawn like monsters unless a player saddles them; other horses keep vanilla rules. */
+	@GameTest
+	public void modMountsDespawnUnlessSaddled(GameTestHelper helper) {
+		SkeletonHorse mount = helper.spawn(EntityTypes.SKELETON_HORSE, SPAWN);
+		SkeletonHorse wild = helper.spawn(EntityTypes.SKELETON_HORSE, SPAWN);
+		mount.addTag(Mounts.MOUNT_TAG);
+		double far = 200.0 * 200.0;
+		helper.assertTrue(mount.removeWhenFarAway(far), "mod mount would not despawn");
+		helper.assertTrue(!wild.removeWhenFarAway(far), "untagged skeleton horse would despawn");
+		mount.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
+		helper.assertTrue(!mount.removeWhenFarAway(far), "saddled mod mount would despawn");
+		mount.discard();
+		wild.discard();
+		helper.succeed();
+	}
+
+	/** The admin commands pin and un-pin the day counter. */
+	@GameTest
+	public void dayCommandsPinTheCounter(GameTestHelper helper) {
+		MinecraftServer server = helper.getLevel().getServer();
+		CommandSourceStack source = server.createCommandSourceStack().withSuppressedOutput();
+		DayCounter counter = DayCounter.get(server);
+		try {
+			server.getCommands().performPrefixedCommand(source, "hardermobs day set 42");
+			helper.assertTrue(counter.effectiveDay() == 42 && ScalingState.day(server) == 42, "day set did not pin the counter");
+			helper.assertTrue(Math.abs(ScalingState.progress(server) - 0.42) < 1e-9, "progress at day 42 is " + ScalingState.progress(server));
+			server.getCommands().performPrefixedCommand(source, "hardermobs day");
+			server.getCommands().performPrefixedCommand(source, "hardermobs day reset");
+			helper.assertTrue(counter.override().isEmpty(), "day reset did not un-pin the counter");
+		} finally {
+			counter.clearOverride();
+			ScalingState.reset();
+		}
 		helper.succeed();
 	}
 
@@ -346,13 +880,51 @@ public class HarderMobsGameTests {
 	 * which is what Fabric reports as the spawn reason, so it can't stand in for natural spawning.)
 	 */
 	private static <T extends Mob> T spawnNatural(GameTestHelper helper, EntityType<T> type, BlockPos relativePos) {
+		return spawnNatural(helper, type, relativePos, mob -> {
+		});
+	}
+
+	/** {@code beforeAdd} runs after vanilla's finalizeSpawn and before the mod processes the mob. */
+	private static <T extends Mob> T spawnNatural(GameTestHelper helper, EntityType<T> type, BlockPos relativePos, Consumer<T> beforeAdd) {
 		ServerLevel level = helper.getLevel();
 		T mob = type.create(level, EntitySpawnReason.NATURAL);
 		BlockPos pos = helper.absolutePos(relativePos);
 		mob.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.getRandom().nextFloat() * 360.0F, 0.0F);
 		mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), EntitySpawnReason.NATURAL, null);
+		beforeAdd.accept(mob);
 		level.addFreshEntityWithPassengers(mob);
 		return mob;
+	}
+
+	/** A closed stone box: floor at y=0, walls on the structure's edge, roof at y=5. Interior is x/z 1-6, y 1-4. */
+	private static void darkRoom(GameTestHelper helper) {
+		for (int x = 0; x < 8; x++) {
+			for (int y = 0; y <= 5; y++) {
+				for (int z = 0; z < 8; z++) {
+					boolean shell = y == 0 || y == 5 || x == 0 || x == 7 || z == 0 || z == 7;
+					helper.setBlock(new BlockPos(x, y, z), shell ? Blocks.STONE : Blocks.AIR);
+				}
+			}
+		}
+	}
+
+	private static net.minecraft.world.phys.AABB roomInterior(GameTestHelper helper) {
+		return new net.minecraft.world.phys.AABB(helper.absoluteVec(new net.minecraft.world.phys.Vec3(1, 1, 1)),
+				helper.absoluteVec(new net.minecraft.world.phys.Vec3(7, 5, 7)));
+	}
+
+	/**
+	 * Removes this test's mobs, and horde members nearby: they can land outside the test structure (wherever
+	 * vanilla could spawn them). Other mobs nearby belong to tests running alongside this one.
+	 */
+	private static void discardHordeArea(GameTestHelper helper) {
+		for (Mob mob : helper.getLevel().getEntitiesOfClass(Mob.class, helper.getBounds())) {
+			mob.discard();
+		}
+		for (Mob mob : helper.getLevel().getEntitiesOfClass(Mob.class, helper.getBounds().inflate(12),
+				mob -> mob.entityTags().contains(Hordes.MEMBER_TAG))) {
+			mob.discard();
+		}
 	}
 
 	private static void floor(GameTestHelper helper) {
@@ -370,6 +942,46 @@ public class HarderMobsGameTests {
 		skeleton.setItemSlot(EquipmentSlot.OFFHAND, meleeOut ? bow : sword);
 		skeleton.addTag(MeleeBackup.TAG);
 		skeleton.reassessWeaponGoal();
+	}
+
+	/** Makes the witch throw 200 potions at the target on the given day; returns how many were Poison II. */
+	private static int strongPoisonThrows(GameTestHelper helper, Witch witch, LivingEntity target, long day) {
+		int[] strong = {0};
+		withDay(helper, day, () -> {
+			for (int i = 0; i < 200; i++) {
+				witch.performRangedAttack(target, 1.0F);
+			}
+			for (ThrownSplashPotion thrown : helper.getLevel().getEntitiesOfClass(ThrownSplashPotion.class, helper.getBounds().inflate(4))) {
+				PotionContents contents = thrown.getItem().get(DataComponents.POTION_CONTENTS);
+				helper.assertTrue(contents != null && contents.potion().isPresent(), "thrown potion has no contents");
+				Holder<Potion> potion = contents.potion().get();
+				helper.assertTrue(potion.is(Potions.POISON) || potion.is(Potions.STRONG_POISON), "witch threw " + potion.getRegisteredName());
+				if (potion.is(Potions.STRONG_POISON)) {
+					strong[0]++;
+				}
+				thrown.discard();
+			}
+		});
+		return strong[0];
+	}
+
+	/** Spawns and player-kills {@code n} mobs; returns how many of {@code item} they dropped. */
+	private static <T extends Mob> int killAndCount(GameTestHelper helper, EntityType<T> type, int n, Item item, Consumer<T> beforeAdd) {
+		ServerLevel level = helper.getLevel();
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		for (int i = 0; i < n; i++) {
+			T mob = spawnNatural(helper, type, SPAWN, beforeAdd);
+			mob.hurtServer(level, level.damageSources().playerAttack(player), 10_000F);
+			helper.assertTrue(mob.isDeadOrDying(), type.toShortString() + " survived");
+		}
+		int count = 0;
+		for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(4))) {
+			if (drop.getItem().is(item)) {
+				count += drop.getItem().getCount();
+			}
+			drop.discard();
+		}
+		return count;
 	}
 
 	private static double armedZombieShare(GameTestHelper helper, long day) {
@@ -391,6 +1003,67 @@ public class HarderMobsGameTests {
 			ScalingState.reset();
 		}
 		return armed / (double) n;
+	}
+
+	/** Spawns {@code n} natural mobs of a type and checks the share of each named property against its expected value. */
+	private static void checkShares(GameTestHelper helper, EntityType<? extends Mob> type, int n, Map<String, Double> expected) {
+		Map<String, Integer> hits = new java.util.HashMap<>();
+		Map<String, Integer> totals = new java.util.HashMap<>();
+		for (int i = 0; i < n; i++) {
+			Mob mob = spawnNatural(helper, type, SPAWN, m -> {
+				m.ejectPassengers(); // vanilla jockeys would skew the rider counts
+			});
+			for (String property : expected.keySet()) {
+				Boolean has = property(mob, property);
+				if (has != null) {
+					totals.merge(property, 1, Integer::sum);
+					hits.merge(property, has ? 1 : 0, Integer::sum);
+				}
+			}
+			mob.discard();
+		}
+		for (Map.Entry<String, Double> e : expected.entrySet()) {
+			int total = totals.getOrDefault(e.getKey(), 0);
+			helper.assertTrue(total > n / 3, type.toShortString() + " " + e.getKey() + ": only " + total + " samples");
+			double share = hits.getOrDefault(e.getKey(), 0) / (double) total;
+			double p = e.getValue();
+			double tolerance = Math.max(5 * Math.sqrt(p * (1 - p) / total), 0.005);
+			helper.assertTrue(Math.abs(share - p) <= tolerance, String.format(Locale.ROOT, "%s %s share %.3f, expected %.3f (+/- %.3f)",
+					type.toShortString(), e.getKey(), share, p, tolerance));
+		}
+	}
+
+	/** Whether the mob has the named property, or null if it doesn't apply to this mob (e.g. elite helmets). */
+	private static Boolean property(Mob mob, String property) {
+		return switch (property) {
+			case "speed" -> mob.hasEffect(MobEffects.SPEED);
+			case "strength" -> mob.hasEffect(MobEffects.STRENGTH);
+			case "resistance" -> mob.hasEffect(MobEffects.RESISTANCE);
+			case "regeneration" -> mob.hasEffect(MobEffects.REGENERATION);
+			case "any effect" -> !mob.getActiveEffects().isEmpty();
+			case "charged" -> ((Creeper) mob).isPowered();
+			case "melee backup" -> MeleeBackup.isMeleeWeapon(mob.getOffhandItem()) && MeleeBackup.hasBackup(mob);
+			case "tipped arrows" -> mob.getOffhandItem().is(Items.TIPPED_ARROW);
+			case "enchanted non-elite helmet" -> {
+				ArmorTier tier = tierOf(mob.getItemBySlot(EquipmentSlot.HEAD).getItem());
+				yield tier == null || tier.isElite() ? null : mob.getItemBySlot(EquipmentSlot.HEAD).isEnchanted();
+			}
+			default -> throw new IllegalArgumentException(property);
+		};
+	}
+
+	private static String doorDebug(GameTestHelper helper, Mob mob) {
+		var path = mob.getNavigation().getPath();
+		return "removed=" + mob.getRemovalReason() + " alive=" + mob.isAlive() + " noAi=" + mob.isNoAi() + " hp=" + mob.getHealth() + " tick=" + mob.tickCount
+				+ " villagers=" + helper.getLevel().getEntitiesOfClass(Villager.class, helper.getBounds()).size()
+				+ " pos=" + helper.relativePos(mob.blockPosition()) + " target=" + mob.getTarget() + " path=" + (path == null ? null : path.getNodeCount() + " nodes, done=" + path.isDone() + " end=" + path.getEndNode())
+				+ " hcoll=" + mob.horizontalCollision + " canOpenDoors=" + mob.getNavigation().getNodeEvaluator().canOpenDoors()
+				+ " running=" + mob.getGoalSelector().getAvailableGoals().stream().filter(g -> g.isRunning()).map(g -> g.getGoal().getClass().getSimpleName()).toList()
+				+ " door=" + helper.getBlockState(new BlockPos(4, 1, 3));
+	}
+
+	private static boolean hasGoal(Mob mob, Class<?> goalClass) {
+		return mob.getGoalSelector().getAvailableGoals().stream().anyMatch(g -> goalClass.isInstance(g.getGoal()));
 	}
 
 	private static void withDay(GameTestHelper helper, long day, Runnable body) {

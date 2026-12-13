@@ -20,6 +20,7 @@ public final class HarderMobsConfig {
 	/** Monster mob cap multiplier at the max scaling day (1.0 on day 0). */
 	public double monsterCapMultiplierAtMax = 1.5;
 	public boolean enableMounts = true;
+	public boolean enableHordes = true;
 	public boolean enableRandomCrits = true;
 
 	public static HarderMobsConfig load() {

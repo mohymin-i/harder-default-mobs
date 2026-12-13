@@ -5,9 +5,9 @@
 - **Where it runs:** everything happens on the server. It works in singleplayer and on dedicated servers; players joining a server do not need the mod installed.
 - **Ground rules**
   1. *Vanilla feel.* Only vanilla items, potion effects, mobs and mounts are used. Nothing new is added to the game.
-  2. *Gear never drops.* Weapons and armor a mob spawns with never drop. Items a mob picks up from the ground still drop as in vanilla. One exception: drowned keep vanilla's trident and nautilus shell drop chances, because drowned are the only source of tridents.
+  2. *Gear never drops.* Weapons and armor a mob spawns with never drop. Items a mob picks up from the ground still drop as in vanilla, and generated gear never replaces them (this matters for mobs saved before the mod was installed, which may hold a player's gear). One exception: drowned keep vanilla's trident and nautilus shell drop chances, because drowned are the only source of tridents.
   3. *It gets harder over time.* The day counter (below) slowly makes mobs stronger.
-- **Which spawns are affected:** every newly spawned or newly loaded mob of an affected type is processed **once** and then marked as done. This covers natural spawns, spawners, spawn eggs, `/summon`, structure mobs, and mobs already saved in a world from before the mod was installed. Mobs that came from a conversion (for example a zombie turning into a drowned) keep the gear they already had.
+- **Which spawns are affected:** every newly spawned or newly loaded mob of an affected type is processed **once** and then marked as done. This covers natural spawns, spawners, spawn eggs, `/summon`, structure mobs, and mobs already saved in a world from before the mod was installed. Mobs that came from a conversion (for example a zombie turning into a drowned) keep the gear they already had, and start at full health as in vanilla. A mob that converts into an unaffected type (a cured zombie villager) loses its "processed" mark and the mod's potion effects, so it is geared up again if it is ever converted back.
 
 ## Day Counter & Scaling ##
 - **Day** = the highest overworld day the world has reached (`dayTime / 24000`). It is saved with the world and never goes down, so `/time set` cannot lower it.
@@ -18,7 +18,7 @@
   - `/hardermobs day set <n>` pins the counter to day `n`, for testing or admin use.
   - `/hardermobs day reset` removes the pin, so the counter follows the world clock again.
   - `/hardermobs crits` shows your running sword/axe damage total and your current random-crit chance.
-- **Config** (`config/hardermobs.json`): `maxScalingDay`, `monsterCapMultiplierAtMax`, `enableMounts`, `enableRandomCrits`.
+- **Config** (`config/hardermobs.json`): `maxScalingDay`, `monsterCapMultiplierAtMax`, `enableMounts`, `enableHordes`, `enableRandomCrits`.
 
 ## Zombies and Skeletons ##
 - **Zombie family:** Zombie, Husk, Drowned, Zombie Villager, Frostbite. (Zombified Piglins are not included.)
@@ -31,7 +31,12 @@ The probabilities are calculated in this order: spawning, weapons, armor, potion
 - **Mounts.** Only for natural and chunk-generation spawns of adult mobs. Structure mobs (igloos, monuments) don't get them because they spawn in tight rooms.
   - Zombies, Husks and Zombie Villagers: 2% → 10% chance to spawn riding a zombie horse.
   - Skeleton family: 2% → 10% chance to spawn riding a skeleton horse.
+  - A mount is only added if there is room above it for the rider; otherwise the rider would suffocate in a low cave ceiling.
   - These mounts despawn like monsters once no player is nearby, so they don't pile up.
+- **Hordes.** A zombie or skeleton that spawns naturally has a 0% → 5% chance to lead a horde. 2–4 → 5–8 more mobs of its own type (a husk leads husks, a stray leads strays) spawn within 8 blocks of it horizontally and 3 blocks vertically.
+  - Members only spawn where vanilla could naturally spawn that mob: dark enough, a valid floor, room to stand, and at least 24 blocks from every player and from the world spawn point. In a cramped spot the horde ends up smaller.
+  - Members get the full treatment (gear, health, effects) but no mounts, and they never lead hordes of their own. The leader can still roll a mount.
+  - Hordes are added on top of the mob cap.
 - **Monster mob cap:** ×1.0 → ×1.5 (`monsterCapMultiplierAtMax`).
 
 ### Health ###
@@ -49,7 +54,8 @@ The probabilities are calculated in this order: spawning, weapons, armor, potion
   | Diamond   | 4.5%  | 20%     |
   | Netherite | 0.5%  | 5%      |
 
-- **Zombies, Husks, Zombie Villagers:** 35% → 85% chance to hold a weapon. The weapon type is sword 60%, axe 20% or spear 20%. This replaces vanilla's occasional iron sword or shovel.
+- **Zombies, Husks, Zombie Villagers:** 35% → 85% chance to hold a weapon. The weapon type is sword 60%, axe 20% or spear 20%. This replaces vanilla's occasional iron sword, spear or shovel.
+  - Exception: vanilla's mounted spear riders (zombies on zombie horses, husks on camel husks) keep vanilla's iron spear, because their mounted attack needs it. The spear gets the enchantment roll and never drops.
 - **Drowned and Frostbite:** keep vanilla's main hand (for drowned: trident, fishing rod or nothing) and its vanilla drop chance. Frostbite attack by throwing ice, so a melee weapon would do nothing for them.
 - **Skeleton family:**
   - Always a bow (vanilla).
@@ -81,6 +87,7 @@ All generated weapons and armor have a 0% drop chance.
 
 ### Potion Effects ###
 - All effects last forever and use ambient (faint) particles.
+- Undead mobs are immune to Regeneration in vanilla. The mod lets its own Regeneration through for zombies and skeletons, so it really heals them.
 - Each effect is rolled separately. An effect that is applied has a 0% → 25% chance to be upgraded to level II.
 
 | Effect         | Zombie family | Skeleton family |
@@ -117,8 +124,27 @@ These are added on top of vanilla loot, for player kills only. Looting adds the 
 ## Spiders ##
 Spider and Cave Spider.
 - **Effects:** 25% → 75% chance to get one random effect from Speed I, Strength I, Regeneration I and Invisibility. This replaces vanilla's Hard-difficulty roll. Speed, Strength and Regeneration have a 0% → 25% chance to be level II.
-- **Spider jockeys:** 2% → 10% of naturally spawned spiders carry a skeleton rider (vanilla is 1%). The rider gets the full skeleton treatment.
+- **Spider jockeys:** 2% → 10% of naturally spawned spiders carry a skeleton rider (vanilla is 1%). The rider gets the full skeleton treatment. As with horse mounts, the rider is only added if it has headroom.
 - **Drops** (player kills): +0–2 string; 10% chance of 1 cobweb, +5% per Looting level.
+
+## Endermen ##
+- **Effects** (infinite): Speed I at 0% → 15%; Strength I at 5% → 25%; Resistance I at 0% → 20%. Each has a 0% → 25% chance to be level II.
+- **Drops** (player kills, on top of vanilla's 0–1 pearl): 20% chance of 1 more ender pearl, +5% per Looting level.
+
+## Witches ##
+- **Stronger potions:** each Harming, Poison or Slowness potion a witch throws has a 0% → 50% chance to be the strong version (Harming II, Poison II, Slowness IV). Weakness, and the Healing and Regeneration potions witches throw at raiders, are unchanged.
+- **Effects** (infinite): Speed I at 5% → 20%; Resistance I at 0% → 20%. Each has a 0% → 25% chance to be level II.
+- **Drops** (player kills): 10% chance of one potion witches drink themselves (Healing, Fire Resistance, Water Breathing or Swiftness, equal odds), +5% per Looting level.
+
+## Phantoms ##
+- **Size:** 0% → 25% chance to spawn at size 1–3 (equal odds) instead of vanilla's size 0. Larger phantoms have bigger bodies. Vanilla quirk: a size-0 phantom keeps the generic monster attack damage of 2, while any larger phantom deals 6 + size. So a large phantom hits far harder.
+- **Effects** (infinite): Strength I at 0% → 15%; Resistance I at 0% → 20%. Each has a 0% → 25% chance to be level II.
+- **Drops** (player kills, on top of vanilla's 0–1 membrane): 25% chance of 1 more phantom membrane, +10% per Looting level.
+
+## Slimes ##
+Slimes only; magma cubes are nether mobs (see Future Work).
+- **Effects** (infinite): Speed I at 0% → 20%; Resistance I at 0% → 20%. Each has a 0% → 25% chance to be level II. When a slime splits, the smaller slimes inherit its effects (vanilla copies effects on split).
+- **Drops** (player kills): the smallest slimes drop 0–1 more slimeball.
 
 ## Golems ##
 **Iron golems.** All villager-spawned iron golems spawn with these potion effects, for an infinite duration:
@@ -152,6 +178,14 @@ They still melt in hot biomes and in rain, as in vanilla.
 - **Zombies and skeletons:** the same rules apply to their sword or axe melee hits on any target (players, villagers, golems). For skeletons this covers their melee backup weapon. Bow shots and unarmed hits never crit and don't count toward the sum.
 - The running sums live in memory and reset when the server restarts.
 
+## Villages ##
+- **4 out of 5 villages generate abandoned** (vanilla: about 1 in 50). Abandoned villages are vanilla's zombie villages: no doors or torches, cobwebs (including in place of half the glass panes), mossy cobblestone, and zombie villagers instead of villagers.
+- This is fixed and does not scale with the day counter. It applies to all five village types (plains, desert, savanna, snowy, taiga).
+- **How:** a village is abandoned when its town center is picked from the zombie variants. The mod's built-in data pack replaces vanilla's five `worldgen/template_pool/village/<type>/town_centers.json` files. Only the weights change: inside each group the vanilla ratios stay the same, and the abandoned variants get exactly 80% of the total weight.
+- **Only newly generated chunks are affected.** Villages that already exist stay as they are.
+- The zombie villagers in abandoned villages get the full zombie treatment (gear, 30 HP, effects), because structure mobs are processed like any other spawn. They don't get mounts.
+- A server data pack that overrides the same files takes priority, so server owners can change or undo this without touching the mod.
+
 ## Future Work (not yet implemented) ##
-- Endermen, witches, phantoms, slimes, illagers and nether mobs: buffs and better loot.
-- Horde or ambush spawn patterns.
+- Illagers (pillagers, vindicators, evokers, ravagers) and nether mobs (including magma cubes): buffs and better loot.
+- Ambush spawn patterns (hordes are done).

@@ -10,7 +10,9 @@
 		"LivingEntityMixin",
 		"MobCategoryMixin",
 		"MobMixin",
-		"VillagerHostilesSensorMixin"
+		"SpiderMixin",
+		"VillagerHostilesSensorMixin",
+		"WitchMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

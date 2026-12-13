@@ -1,5 +1,6 @@
 package com.hardermobs.mob;
 
+import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
@@ -9,15 +10,26 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 
 /** Better loot on player kills (spec "Drops" sections). Called after vanilla's death loot. */
 public final class ExtraDrops {
+	/** The potions witches drink themselves. */
+	private static final List<Holder<Potion>> WITCH_DROP_POTIONS =
+			List.of(Potions.HEALING, Potions.FIRE_RESISTANCE, Potions.WATER_BREATHING, Potions.SWIFTNESS);
+
 	private ExtraDrops() {
 	}
 
@@ -39,6 +51,21 @@ public final class ExtraDrops {
 			if (random.nextDouble() < 0.10 + 0.05 * looting) {
 				drop(mob, level, Items.COBWEB, 1);
 			}
+		} else if (mob instanceof Enderman) {
+			if (random.nextDouble() < 0.20 + 0.05 * looting) {
+				drop(mob, level, Items.ENDER_PEARL, 1);
+			}
+		} else if (mob instanceof Witch) {
+			if (random.nextDouble() < 0.10 + 0.05 * looting) {
+				Holder<Potion> potion = WITCH_DROP_POTIONS.get(random.nextInt(WITCH_DROP_POTIONS.size()));
+				mob.spawnAtLocation(level, PotionContents.createItemStack(Items.POTION, potion));
+			}
+		} else if (mob instanceof Phantom) {
+			if (random.nextDouble() < 0.25 + 0.10 * looting) {
+				drop(mob, level, Items.PHANTOM_MEMBRANE, 1);
+			}
+		} else if (mob instanceof Slime slime && slime.isTiny()) {
+			drop(mob, level, Items.SLIME_BALL, random.nextInt(2));
 		}
 	}
 

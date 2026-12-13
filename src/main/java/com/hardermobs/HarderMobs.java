@@ -4,8 +4,8 @@ import com.hardermobs.combat.RandomCrits;
 import com.hardermobs.command.HarderMobsCommand;
 import com.hardermobs.config.HarderMobsConfig;
 import com.hardermobs.day.ScalingState;
+import com.hardermobs.mob.EndOfTick;
 import com.hardermobs.mob.MobEnhancer;
-import com.hardermobs.mob.Mounts;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -31,9 +31,9 @@ public class HarderMobs implements ModInitializer {
 	public void onInitialize() {
 		config = HarderMobsConfig.load();
 
-		// Spawn-time gear, effects and mounts.
+		// Spawn-time gear, effects, mounts and hordes.
 		ServerEntityEvents.ENTITY_LOAD.register(MobEnhancer::onEntityLoad);
-		ServerTickEvents.END_LEVEL_TICK.register(Mounts::onEndLevelTick);
+		ServerTickEvents.END_LEVEL_TICK.register(EndOfTick::run);
 
 		// Day counter and random-crit bookkeeping.
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -51,7 +51,7 @@ public class HarderMobs implements ModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			ScalingState.reset();
 			RandomCrits.clear();
-			Mounts.clear();
+			EndOfTick.clear();
 		});
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> HarderMobsCommand.register(dispatcher));
