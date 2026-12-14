@@ -13,7 +13,7 @@ Mob drops will be altered so that mobs drop better loot - creepers will drop mor
 The ultimate goal of this mod is to bring an element of challenge to the game. Once players have geared up and gotten maxxed out enchantments, it is relatively trivial for the player to deal with enemies the overworld. This mod seeks to change that. 
 ## Setup
 
-Fabric mod for Minecraft 26.4 (unobfuscated, Mojang names), Java 25. Gradle downloads JDK 25 itself (`gradle/gradle-daemon-jvm.properties`). The design lives in `project-spec.md`; keep it in sync with the code.
+Fabric mod for Minecraft 26.4 (unobfuscated, Mojang names), Java 25. Gradle downloads JDK 25 itself (`gradle/gradle-daemon-jvm.properties`). The design lives in `project-spec.md` and the player-facing summary in `README.md`; keep both in sync with the code.
 
 - **Build** (also runs unit tests and in-game tests): `./gradlew build`
 - **Run game with mod**: `./gradlew runClient` (or `./gradlew runServer`)
