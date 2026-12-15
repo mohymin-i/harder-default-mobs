@@ -4,6 +4,7 @@ import com.hardermobs.combat.RandomCrits;
 import com.hardermobs.command.HarderMobsCommand;
 import com.hardermobs.config.HarderMobsConfig;
 import com.hardermobs.day.ScalingState;
+import com.hardermobs.loot.ChestLoot;
 import com.hardermobs.mob.EndOfTick;
 import com.hardermobs.mob.MobEnhancer;
 import net.fabricmc.api.ModInitializer;
@@ -53,6 +54,9 @@ public class HarderMobs implements ModInitializer {
 			RandomCrits.clear();
 			EndOfTick.clear();
 		});
+
+		// Extra gear, emeralds and diamonds in village chests; no beetroot seeds in any chest.
+		ChestLoot.register();
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) -> HarderMobsCommand.register(dispatcher));
 

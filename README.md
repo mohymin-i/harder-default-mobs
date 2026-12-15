@@ -50,6 +50,13 @@ Zombies, husks, drowned, zombie villagers and frostbite; skeletons, strays, bogg
 - **Random crits:** sword and axe hits, by players and by armed zombies and skeletons, have a 2% to 10% chance to deal 1.5× to 3× damage. The chance grows with the damage the attacker dealt in the last 60 seconds.
 - **Villages:** 4 out of 5 new villages generate abandoned: no doors or torches, cobwebs, and zombie villagers instead of villagers. Villages that already exist are unchanged.
 
+### Loot and enchantments
+
+- **Village chests:** 40% of village chests hold an extra enchanted chainmail or iron armor piece, or an iron sword, axe or spear (enchanted at level 5 to 30, never cursed). Half hold 1–4 extra emeralds and 15% hold 1–2 diamonds. This includes abandoned villages and Ocean Depths' cities.
+- **No beetroot seeds** in any chest. The other items in those chests become a little more common instead.
+- **More enchantments combine:** Sharpness and Smite on swords, axes and spears (Bane of Arthropods still excludes both); all four Protection enchantments on one armor piece; Mending and Infinity on one bow. This works in anvils and enchanting tables, and in enchanted loot, trades and mob gear.
+- Chest loot is rolled when a chest is first opened, so unopened chests in existing structures get these changes too.
+
 ## Which mobs are affected
 
 Every newly spawned or newly loaded mob is processed once. That includes natural spawns, spawners, spawn eggs, `/summon`, structure mobs and mobs saved before the mod was installed. A converted mob (a zombie that becomes a drowned) keeps the gear it had. Items a mob picks up from the ground still drop as in vanilla. Drowned keep their vanilla trident and nautilus shell drops, because they are the only source of tridents.
@@ -79,7 +86,7 @@ The abandoned-village rate lives in the mod's built-in data pack (`data/minecraf
 
 ## Using it with Ocean Depths
 
-Harder Mobs and [Ocean Depths](https://github.com/mohymin-i/ocean-gen-mod) are meant to run on the same server, and both work in any world type, including Ocean Depths' Continents. Villages in Continents worlds are abandoned at the same rate as anywhere else. Ocean Depths' cities stay inhabited, because they are built from their own town centres rather than vanilla's village ones.
+Harder Mobs and [Ocean Depths](https://github.com/mohymin-i/ocean-gen-mod) are meant to run on the same server, and both work in any world type, including Ocean Depths' Continents. Villages in Continents worlds are abandoned at the same rate as anywhere else. Ocean Depths' cities are built from their own town centres, so Harder Mobs' 4-in-5 rate doesn't reach them; Ocean Depths makes 3 in 5 of them abandoned itself. City chests use the village chest tables, so they get Harder Mobs' extra village loot.
 
 ## Building
 

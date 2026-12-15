@@ -8,6 +8,8 @@
 		"BreakDoorGoalMixin",
 		"CreeperAccessor",
 		"LivingEntityMixin",
+		"LootItemAccessor",
+		"LootPoolBuilderAccessor",
 		"MobCategoryMixin",
 		"MobMixin",
 		"SpiderMixin",

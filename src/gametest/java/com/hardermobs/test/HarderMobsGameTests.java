@@ -4,8 +4,9 @@ import com.hardermobs.combat.RandomCrits;
 import com.hardermobs.day.DayCounter;
 import com.hardermobs.day.ScalingState;
 import com.hardermobs.logic.ArmorTier;
-import com.hardermobs.mob.GearItems;
+import com.hardermobs.loot.ChestLoot;
 import com.hardermobs.mob.Effects;
+import com.hardermobs.mob.GearItems;
 import com.hardermobs.mob.Hordes;
 import com.hardermobs.mob.MeleeBackup;
 import com.hardermobs.mob.MobEnhancer;
@@ -21,12 +22,16 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
@@ -41,14 +46,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.goal.BreakDoorGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RangedBowAttackGoal;
-import net.minecraft.world.entity.animal.golem.IronGolem;
-import net.minecraft.world.entity.animal.golem.SnowGolem;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.equine.SkeletonHorse;
 import net.minecraft.world.entity.animal.equine.ZombieHorse;
+import net.minecraft.world.entity.animal.golem.IronGolem;
+import net.minecraft.world.entity.animal.golem.SnowGolem;
 import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
@@ -71,12 +76,21 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 /** In-game checks, run with {@code ./gradlew runGameTest} on a headless server. */
@@ -451,6 +465,130 @@ public class HarderMobsGameTests {
 					biome + " villages: " + abandoned + " of " + weighted.size() + " town-center weight is abandoned, expected 4/5");
 		}
 		helper.succeed();
+	}
+
+	/** Sharpness and smite combine (neither with bane), as do all four protections, and mending with infinity (spec "Enchantments"). */
+	@GameTest
+	public void moreEnchantmentsCombine(GameTestHelper helper) {
+		var enchantments = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+		Holder<Enchantment> sharpness = enchantments.getOrThrow(Enchantments.SHARPNESS);
+		Holder<Enchantment> smite = enchantments.getOrThrow(Enchantments.SMITE);
+		helper.assertTrue(Enchantment.areCompatible(sharpness, smite), "sharpness and smite should combine");
+		for (ResourceKey<Enchantment> other : List.of(Enchantments.BANE_OF_ARTHROPODS, Enchantments.IMPALING, Enchantments.DENSITY, Enchantments.BREACH)) {
+			helper.assertFalse(Enchantment.areCompatible(sharpness, enchantments.getOrThrow(other)), "sharpness should still exclude " + other.identifier());
+			helper.assertFalse(Enchantment.areCompatible(smite, enchantments.getOrThrow(other)), "smite should still exclude " + other.identifier());
+		}
+		for (Item item : List.of(Items.IRON_SWORD, Items.IRON_AXE, Items.DIAMOND_SWORD, Items.NETHERITE_AXE)) {
+			ItemStack stack = new ItemStack(item);
+			helper.assertTrue(sharpness.value().canEnchant(stack) && smite.value().canEnchant(stack), "sharpness and smite should both apply to " + item);
+		}
+		List<ResourceKey<Enchantment>> protections =
+				List.of(Enchantments.PROTECTION, Enchantments.FIRE_PROTECTION, Enchantments.BLAST_PROTECTION, Enchantments.PROJECTILE_PROTECTION);
+		for (ResourceKey<Enchantment> a : protections) {
+			for (ResourceKey<Enchantment> b : protections) {
+				if (a != b) {
+					helper.assertTrue(Enchantment.areCompatible(enchantments.getOrThrow(a), enchantments.getOrThrow(b)),
+							a.identifier() + " and " + b.identifier() + " should combine");
+				}
+			}
+		}
+		helper.assertTrue(Enchantment.areCompatible(enchantments.getOrThrow(Enchantments.MENDING), enchantments.getOrThrow(Enchantments.INFINITY)),
+				"mending and infinity should combine");
+		// Untouched vanilla exclusions.
+		helper.assertFalse(Enchantment.areCompatible(enchantments.getOrThrow(Enchantments.SILK_TOUCH), enchantments.getOrThrow(Enchantments.FORTUNE)),
+				"silk touch and fortune should still exclude each other");
+		helper.assertFalse(Enchantment.areCompatible(enchantments.getOrThrow(Enchantments.LOYALTY), enchantments.getOrThrow(Enchantments.RIPTIDE)),
+				"loyalty and riptide should still exclude each other");
+
+		// The enchanting table's own roll now produces the new pairs.
+		RandomSource random = RandomSource.create(42);
+		boolean sharpAndSmite = false;
+		boolean twoProtections = false;
+		for (int i = 0; i < 4000 && !(sharpAndSmite && twoProtections); i++) {
+			List<Holder<Enchantment>> onSword = rollEnchantingTable(enchantments, random, Items.IRON_SWORD);
+			sharpAndSmite |= onSword.contains(sharpness) && onSword.contains(smite);
+			long kinds = rollEnchantingTable(enchantments, random, Items.IRON_CHESTPLATE).stream().filter(e -> protections.stream().anyMatch(e::is)).count();
+			twoProtections |= kinds >= 2;
+		}
+		helper.assertTrue(sharpAndSmite, "no level-30 iron sword got both sharpness and smite");
+		helper.assertTrue(twoProtections, "no level-30 iron chestplate got two kinds of protection");
+		helper.succeed();
+	}
+
+	private static List<Holder<Enchantment>> rollEnchantingTable(HolderLookup.RegistryLookup<Enchantment> enchantments, RandomSource random, Item item) {
+		return EnchantmentHelper.selectEnchantment(random, new ItemStack(item), 30, enchantments.getOrThrow(EnchantmentTags.IN_ENCHANTING_TABLE).stream())
+				.stream().map(EnchantmentInstance::enchantment).toList();
+	}
+
+	/** Every village chest: 40% hold one enchanted chainmail or iron armor piece or iron weapon, plus extra emeralds and diamonds (spec "Village chests"). */
+	@GameTest(maxTicks = 100)
+	public void villageChestsHoldEnchantedGear(GameTestHelper helper) {
+		List<Item> gear = List.of(Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS,
+				Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS, Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_SPEAR);
+		List<ResourceKey<LootTable>> chests = chestLootTables(helper).stream().filter(ChestLoot::isVillageChest).toList();
+		helper.assertTrue(chests.size() >= 16, "found only " + chests.size() + " village chest loot tables");
+		int n = 1500;
+		RandomSource random = RandomSource.create(42);
+		for (ResourceKey<LootTable> key : chests) {
+			int withGear = 0;
+			int withDiamonds = 0;
+			int withEmeralds = 0;
+			for (int i = 0; i < n; i++) {
+				boolean hasGear = false;
+				for (ItemStack stack : rollChest(helper, key, random)) {
+					if (stack.isEnchanted()) {
+						// Vanilla village chests hold no enchanted items, so every enchanted item is ours.
+						helper.assertTrue(gear.contains(stack.getItem()), key.identifier() + " held an enchanted " + stack);
+						hasGear = true;
+					}
+					withDiamonds += stack.is(Items.DIAMOND) ? 1 : 0;
+					withEmeralds += stack.is(Items.EMERALD) ? 1 : 0;
+				}
+				withGear += hasGear ? 1 : 0;
+			}
+			// 40% expected; the bounds are 4 standard deviations either side.
+			helper.assertTrue(withGear >= 0.35 * n && withGear <= 0.45 * n, key.identifier() + ": " + withGear + " of " + n + " chests held enchanted gear");
+			if (key.identifier().getPath().endsWith("village_plains_house")) {
+				// Plains houses have no diamonds of their own, so all diamond stacks are ours (15% expected).
+				helper.assertTrue(withDiamonds >= 0.11 * n && withDiamonds <= 0.19 * n, "plains house diamond stacks: " + withDiamonds + " of " + n);
+				helper.assertTrue(withEmeralds >= 0.5 * n, "plains house emerald stacks: " + withEmeralds + " of " + n);
+			}
+		}
+		helper.succeed();
+	}
+
+	/** No chest table, including the experiments' copies, rolls beetroot seeds (spec "Chest loot"). */
+	@GameTest(maxTicks = 100)
+	public void noChestLootHasBeetrootSeeds(GameTestHelper helper) {
+		List<ResourceKey<LootTable>> chests = chestLootTables(helper);
+		helper.assertTrue(chests.size() >= 50, "found only " + chests.size() + " chest loot tables");
+		RandomSource random = RandomSource.create(42);
+		int soup = 0;
+		for (ResourceKey<LootTable> key : chests) {
+			for (int i = 0; i < 300; i++) {
+				for (ItemStack stack : rollChest(helper, key, random)) {
+					helper.assertFalse(stack.is(Items.BEETROOT_SEEDS), key.identifier() + " held beetroot seeds");
+					soup += stack.is(Items.BEETROOT_SOUP) ? 1 : 0;
+				}
+			}
+		}
+		// Only the seeds go: snowy houses keep their beetroot soup.
+		helper.assertTrue(soup > 0, "no chest held beetroot soup");
+		helper.succeed();
+	}
+
+	private static List<ResourceKey<LootTable>> chestLootTables(GameTestHelper helper) {
+		return helper.getLevel().getServer().reloadableRegistries().lookup().lookupOrThrow(Registries.LOOT_TABLE).listElementIds()
+				.filter(ChestLoot::isChest)
+				.toList();
+	}
+
+	private static List<ItemStack> rollChest(GameTestHelper helper, ResourceKey<LootTable> key, RandomSource random) {
+		ServerLevel level = helper.getLevel();
+		LootParams params = new LootParams.Builder(level)
+				.withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(helper.absolutePos(SPAWN)))
+				.create(LootContextParamSets.CHEST);
+		return level.getServer().reloadableRegistries().getLootTable(key).getRandomItems(params, random);
 	}
 
 	/** Items a mob must drop (picked up from players, a drowned's nautilus shell) are never replaced or made undroppable. */

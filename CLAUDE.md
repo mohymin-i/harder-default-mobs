@@ -25,4 +25,6 @@ Code layout (`src/main/java/com/hardermobs`):
 - `logic/`: pure probability and scaling math, unit-tested without Minecraft.
 - `mob/`: spawn-time gear, effects, mounts and drops. `MobEnhancer` is the entry point.
 - `combat/RandomCrits`, `day/` (saved day counter), `command/`, `config/`.
+- `loot/ChestLoot`: extra village chest loot (the data table `hardermobs:chests/village_extras`) and no beetroot seeds in chests, through Fabric's `LootTableEvents.MODIFY`.
+- `src/main/resources/data/minecraft/`: overrides of vanilla data (village town centres, and enchantments whose exclusive sets change). They are copies of 26.4's files; copy them again from the new vanilla data when updating Minecraft.
 - `mixin/`: vanilla hooks. Never add, remove or swap a mob's hand items from inside a Goal: on skeletons that rebuilds the goal list while it is being iterated, which crashes the server.

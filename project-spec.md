@@ -186,6 +186,28 @@ They still melt in hot biomes and in rain, as in vanilla.
 - The zombie villagers in abandoned villages get the full zombie treatment (gear, 30 HP, effects), because structure mobs are processed like any other spawn. They don't get mounts.
 - A server data pack that overrides the same files takes priority, so server owners can change or undo this without touching the mod.
 
+## Chest Loot ##
+Chest loot is rolled when a chest is first opened, so these changes also reach unopened chests in structures that generated before the mod was installed. None of it scales with the day counter.
+
+### Village chests ###
+- Every vanilla village chest (the 16 `minecraft:chests/village/*` tables, also used by abandoned villages and Ocean Depths' cities) rolls the mod's table `hardermobs:chests/village_extras` once, on top of its vanilla loot:
+  - **40%: one enchanted item.** Chainmail or iron helmet, chestplate, leggings or boots (weight 2 each), iron sword (3), iron axe (3) or iron spear (2), so a third of the picks are weapons. Enchanted as by an enchanting table at a random level from 5 to 30 (`#minecraft:in_enchanting_table`): no curses, and no treasure enchantments such as Mending.
+  - **50%: 1–4 emeralds.**
+  - **15%: 1–2 diamonds.**
+- **How:** `ChestLoot` adds one pool holding a nested reference to the extras table, through Fabric's `LootTableEvents.MODIFY`, to built-in tables only (vanilla's or a mod's). A data pack that replaces a village chest table keeps exactly the loot it wrote, and a data pack can also override `hardermobs:chests/village_extras` itself.
+
+### Beetroot seeds ###
+- **No chest rolls beetroot seeds.** In vanilla 26.4 they are in the abandoned mineshaft, dungeon, woodland mansion, end city and snowy village house tables.
+- Each pool keeps its rolls, so its other entries share the seeds' weight and chests hold as many stacks as before.
+- **How:** `ChestLoot` rebuilds the pools of every table under a `chests/` path, from any source (vanilla, vanilla's experiment packs such as Villager Trade Rebalance, which has its own mineshaft table, other mods and data packs), leaving out item entries for beetroot seeds. The pools are rebuilt with Fabric's `modifyPools`, and two accessor mixins (`LootPoolBuilderAccessor`, `LootItemAccessor`) read and replace the entries. Only items listed directly in a pool are removed, not ones inside nested groups; vanilla has none.
+
+## Enchantments ##
+- **Sharpness and Smite can be on the same weapon:** swords, axes and spears, the items both apply to. Both still exclude Bane of Arthropods (and Impaling), and Smite still excludes Density and Breach on maces, where Sharpness can't go.
+- **All four Protection enchantments** (Protection, Fire, Blast and Projectile Protection) can be on the same armor piece.
+- **Mending and Infinity** can be on the same bow.
+- This applies wherever enchantments are combined or rolled: anvils, enchanting tables, enchanted loot, villager trades and mob gear.
+- **How:** the built-in data pack overrides seven vanilla enchantment files, `data/minecraft/enchantment/{sharpness,smite,protection,fire_protection,blast_protection,projectile_protection,infinity}.json`. They are copies of 26.4's files with only `exclusive_set` changed: Sharpness and Smite use `#hardermobs:exclusive_set/damage` (vanilla's damage set without the two of them), and the four protections and Infinity have none. Two enchantments conflict if either one's exclusive set holds the other, so Mending, which has no exclusive set, needs no change. When updating Minecraft, copy these files from the new vanilla data again. A data pack that overrides the same files takes priority.
+
 ## Future Work (not yet implemented) ##
 - Illagers (pillagers, vindicators, evokers, ravagers) and nether mobs (including magma cubes): buffs and better loot.
 - Ambush spawn patterns (hordes are done).
