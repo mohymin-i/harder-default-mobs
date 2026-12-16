@@ -5,7 +5,7 @@
 	"name": "Harder Mobs",
 	"description": "Arms, armors and buffs vanilla mobs so the overworld stays dangerous after you gear up, while keeping the vanilla feel.",
 	"authors": ["mohymin-i"],
-	"license": "All-Rights-Reserved",
+	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
 		"main": ["com.hardermobs.HarderMobs"]

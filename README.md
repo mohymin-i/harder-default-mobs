@@ -103,4 +103,4 @@ The full design, with every chance and table, is in [project-spec.md](project-sp
 
 ## License
 
-All rights reserved.
+MIT. See [LICENSE](LICENSE).
