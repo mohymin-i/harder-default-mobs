@@ -12,12 +12,14 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
 import net.minecraft.world.entity.monster.zombie.Drowned;
 import net.minecraft.world.entity.monster.zombie.Frostbite;
 import net.minecraft.world.entity.monster.zombie.Zombie;
@@ -47,65 +49,77 @@ public final class UndeadGear {
 	private UndeadGear() {
 	}
 
-	/** Weapons, then armor, then potion effects (the spec's calculation order; mounts are rolled earlier). */
+	/**
+	 * Weapons, then armor, then potion effects (the spec's calculation order; mounts are rolled earlier).
+	 *
+	 * <p>Slots holding an item the mob is guaranteed to drop are left alone: vanilla marks picked-up
+	 * items that way (a mob loaded from a world saved before the mod was installed may hold a player's
+	 * gear), and the drowned's nautilus shell.
+	 */
 	public static void equip(Mob mob, ServerLevel level, double progress) {
 		RandomSource random = mob.getRandom();
 		boolean zombie = MobFamilies.isZombie(mob);
 		// Drowned (trident/fishing rod) and Frostbite (ice balls) keep their vanilla main hand and its drop chance.
 		boolean keepsVanillaMainHand = mob instanceof Drowned || mob instanceof Frostbite;
 
+		// Vanilla's mounted lancers (zombie horsemen, husks riding camel husks) keep the spear vanilla gave them.
+		boolean mountedLancer = zombie && mob.isPassenger() && mob.getMainHandItem().is(ItemTags.SPEARS);
+
 		// --- Weapons ---
 		if (zombie) {
-			if (!keepsVanillaMainHand) {
+			if (!keepsVanillaMainHand && !mountedLancer) {
 				ItemStack weapon = ItemStack.EMPTY;
 				if (GearTables.ZOMBIE_ARMED.test(random.nextDouble(), progress)) {
 					weapon = weapon(GearTables.ZOMBIE_WEAPON_TYPE.pick(random.nextDouble(), progress), random, progress);
 				}
-				mob.setItemSlot(EquipmentSlot.MAINHAND, weapon);
+				setGenerated(mob, EquipmentSlot.MAINHAND, weapon);
 			}
 		} else {
 			if (mob.getMainHandItem().isEmpty()) {
-				mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+				setGenerated(mob, EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
 			}
+			// The melee backup and tipped arrows only make sense next to a bow.
+			boolean hasBow = mob.getMainHandItem().is(Items.BOW);
 			if (GearTables.SKELETON_MELEE_BACKUP.test(random.nextDouble(), progress)) {
-				mob.setItemSlot(EquipmentSlot.OFFHAND, weapon(GearTables.SKELETON_BACKUP_TYPE.pick(random.nextDouble(), progress), random, progress));
-				mob.addTag(MeleeBackup.TAG);
+				ItemStack backup = weapon(GearTables.SKELETON_BACKUP_TYPE.pick(random.nextDouble(), progress), random, progress);
+				if (hasBow && setGenerated(mob, EquipmentSlot.OFFHAND, backup)) {
+					mob.addTag(MeleeBackup.TAG);
+				}
 			} else if (GearTables.TIPPED_ARROWS.test(random.nextDouble(), progress)) {
 				Holder<Potion> potion = ARROW_POTIONS.get(random.nextInt(ARROW_POTIONS.size()));
-				mob.setItemSlot(EquipmentSlot.OFFHAND, PotionContents.createItemStack(Items.TIPPED_ARROW, potion));
+				if (hasBow) {
+					setGenerated(mob, EquipmentSlot.OFFHAND, PotionContents.createItemStack(Items.TIPPED_ARROW, potion));
+				}
 			}
 		}
 
 		// --- Armor ---
 		ArmorTier helmet = GearTables.HELMET.pick(random.nextDouble(), progress);
-		mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(GearItems.armor(helmet, EquipmentSlot.HEAD)));
+		setGenerated(mob, EquipmentSlot.HEAD, new ItemStack(GearItems.armor(helmet, EquipmentSlot.HEAD)));
 		for (EquipmentSlot slot : ARMOR_SLOTS) {
 			if (slot == EquipmentSlot.HEAD) {
 				continue;
 			}
 			ArmorTier tier = GearTables.extraPiece(helmet, random.nextDouble(), random.nextDouble(), progress);
-			mob.setItemSlot(slot, tier == null ? ItemStack.EMPTY : new ItemStack(GearItems.armor(tier, slot)));
+			setGenerated(mob, slot, tier == null ? ItemStack.EMPTY : new ItemStack(GearItems.armor(tier, slot)));
 		}
 
 		// --- Enchantments ---
 		double enchantChance = GearTables.ENCHANT.at(progress) + (helmet.isElite() ? GearTables.ELITE_ENCHANT_BONUS : 0.0);
 		int enchantLevel = GearTables.enchantLevel(progress);
 		for (EquipmentSlot slot : EquipmentSlot.VALUES) {
-			if (slot == EquipmentSlot.MAINHAND && keepsVanillaMainHand) {
+			if (!isGeneratedSlot(slot, zombie, keepsVanillaMainHand) || mob.getDropChances().isPreserved(slot)) {
 				continue;
 			}
-			if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR || slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND) {
-				ItemStack stack = mob.getItemBySlot(slot);
-				if (!stack.isEmpty() && !stack.is(Items.TIPPED_ARROW) && !stack.isEnchanted() && random.nextDouble() < enchantChance) {
-					mob.setItemSlot(slot, enchant(stack, enchantLevel, level, random));
-				}
+			ItemStack stack = mob.getItemBySlot(slot);
+			if (!stack.isEmpty() && !stack.is(Items.TIPPED_ARROW) && !stack.isEnchanted() && random.nextDouble() < enchantChance) {
+				mob.setItemSlot(slot, enchant(stack, enchantLevel, level, random));
 			}
 		}
 
-		// Generated arms and armor never drop.
+		// Generated arms and armor never drop. (This also covers a skeleton's vanilla bow.)
 		for (EquipmentSlot slot : EquipmentSlot.VALUES) {
-			if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR || slot == EquipmentSlot.OFFHAND
-					|| (slot == EquipmentSlot.MAINHAND && !keepsVanillaMainHand)) {
+			if (isGeneratedSlot(slot, zombie, keepsVanillaMainHand) && !mob.getDropChances().isPreserved(slot)) {
 				mob.setDropChance(slot, 0.0F);
 			}
 		}
@@ -127,6 +141,39 @@ public final class UndeadGear {
 			Effects.roll(mob, random, progress, SKELETON_RESISTANCE, MobEffects.RESISTANCE);
 		}
 		Effects.roll(mob, random, progress, REGENERATION, MobEffects.REGENERATION);
+	}
+
+	/**
+	 * Slots the mod fills: armor, the main hand (except drowned and frostbite), and the skeleton off
+	 * hand. Zombies never get an off-hand item, so a drowned keeps its nautilus shell's drop chance.
+	 */
+	private static boolean isGeneratedSlot(EquipmentSlot slot, boolean zombie, boolean keepsVanillaMainHand) {
+		return slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR
+				|| (slot == EquipmentSlot.MAINHAND && !keepsVanillaMainHand)
+				|| (slot == EquipmentSlot.OFFHAND && !zombie);
+	}
+
+	/** Puts generated gear in a slot unless the slot holds an item the mob must drop. Returns whether it did. */
+	private static boolean setGenerated(Mob mob, EquipmentSlot slot, ItemStack stack) {
+		if (mob.getDropChances().isPreserved(slot)) {
+			return false;
+		}
+		mob.setItemSlot(slot, stack);
+		return true;
+	}
+
+	/**
+	 * Fixes up a mob converted from another zombie or skeleton (husk -> zombie, skeleton -> stray). The
+	 * conversion copies gear, effects and tags, but not door breaking or the skeleton's weapon goal.
+	 */
+	public static void afterConversion(Mob mob) {
+		if (mob instanceof Zombie z) {
+			z.setCanBreakDoors(true);
+		}
+		if (mob instanceof AbstractSkeleton skeleton && MeleeBackup.hasBackup(skeleton)) {
+			// The hands were copied before the melee-backup tag, so the goal was picked by vanilla's rule.
+			skeleton.reassessWeaponGoal();
+		}
 	}
 
 	/** Sets base max health to 30; {@code heal} tops the mob up (for fresh spawns). */

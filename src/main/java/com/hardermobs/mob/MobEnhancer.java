@@ -13,6 +13,10 @@ import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.ElderGuardian;
+import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.monster.warden.Warden;
 import org.jspecify.annotations.Nullable;
@@ -32,10 +36,23 @@ public final class MobEnhancer {
 		if (!(entity instanceof Mob mob)) {
 			return;
 		}
+		EntityLoadData loadData = (EntityLoadData) entity;
 		if (mob.entityTags().contains(PROCESSED_TAG)) {
-			// Conversions copy tags but not base health, e.g. a zombie that becomes a drowned.
-			if (MobFamilies.isZombieOrSkeleton(mob)) {
-				UndeadGear.applyHealth(mob, false);
+			if (!isAffected(mob)) {
+				// A conversion out of the affected mobs (a cured zombie villager). Untag it so it gets
+				// geared up again if it is ever converted back, and take away the mod's effects, which
+				// the conversion copied.
+				mob.removeTag(PROCESSED_TAG);
+				mob.removeTag(MeleeBackup.TAG);
+				Effects.removeModEffects(mob);
+			} else if (MobFamilies.isZombieOrSkeleton(mob)) {
+				// Conversions (zombie -> drowned, skeleton -> stray) copy tags and gear but not max health.
+				// Converted mobs start at full health, as in vanilla.
+				boolean converted = !loadData.isLoadedFromDisk() && loadData.spawnReason() == EntitySpawnReason.CONVERSION;
+				UndeadGear.applyHealth(mob, converted);
+				if (converted) {
+					UndeadGear.afterConversion(mob);
+				}
 			}
 			return;
 		}
@@ -45,14 +62,18 @@ public final class MobEnhancer {
 		mob.addTag(PROCESSED_TAG);
 
 		double progress = ScalingState.progress(level.getServer());
-		EntityLoadData loadData = (EntityLoadData) entity;
 		boolean naturalSpawn = !loadData.isLoadedFromDisk() && isNaturalSpawn(loadData.spawnReason());
 
 		try {
 			if (MobFamilies.isZombieOrSkeleton(mob)) {
 				// Spec order: spawning, weapons, armor, potion effects.
-				if (naturalSpawn && HarderMobs.config().enableMounts) {
-					Mounts.roll(mob, level, progress);
+				if (naturalSpawn && !mob.entityTags().contains(Hordes.MEMBER_TAG)) {
+					if (HarderMobs.config().enableMounts) {
+						Mounts.roll(mob, level, progress);
+					}
+					if (HarderMobs.config().enableHordes) {
+						Hordes.roll(mob, level, progress);
+					}
 				}
 				UndeadGear.equip(mob, level, progress);
 			} else if (mob instanceof Creeper creeper) {
@@ -62,6 +83,14 @@ public final class MobEnhancer {
 					Mounts.roll(spider, level, progress);
 				}
 				OtherMobBuffs.spider(spider, progress);
+			} else if (mob instanceof Enderman enderman) {
+				OtherMobBuffs.enderman(enderman, progress);
+			} else if (mob instanceof Witch witch) {
+				OtherMobBuffs.witch(witch, progress);
+			} else if (mob instanceof Phantom phantom) {
+				OtherMobBuffs.phantom(phantom, progress);
+			} else if (mob instanceof Slime slime) {
+				OtherMobBuffs.slime(slime, progress);
 			} else if (mob instanceof IronGolem golem) {
 				OtherMobBuffs.ironGolem(golem);
 			} else if (mob instanceof SnowGolem golem) {
@@ -79,6 +108,10 @@ public final class MobEnhancer {
 		return MobFamilies.isZombieOrSkeleton(mob)
 				|| mob instanceof Creeper
 				|| mob instanceof Spider
+				|| mob instanceof Enderman
+				|| mob instanceof Witch
+				|| mob instanceof Phantom
+				|| mob instanceof Slime
 				|| mob instanceof IronGolem
 				|| mob instanceof SnowGolem
 				|| mob instanceof WitherBoss

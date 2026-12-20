@@ -1,6 +1,7 @@
 package com.hardermobs.mob;
 
 import com.hardermobs.logic.ScaledChance;
+import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffect;
@@ -26,6 +27,15 @@ public final class Effects {
 	/** Adds an effect even to mobs that normally reject all effects (the Wither and the Ender Dragon). */
 	public static void force(LivingEntity entity, Holder<MobEffect> effect, int amplifier) {
 		entity.forceAddEffect(infinite(effect, amplifier), null);
+	}
+
+	/** Removes the effects this mod gives (infinite and ambient; vanilla never gives those to mobs). */
+	public static void removeModEffects(LivingEntity entity) {
+		List<Holder<MobEffect>> modEffects = entity.getActiveEffects().stream()
+				.filter(e -> e.isInfiniteDuration() && e.isAmbient())
+				.map(MobEffectInstance::getEffect)
+				.toList();
+		modEffects.forEach(entity::removeEffect);
 	}
 
 	/** Rolls {@code chance}; on success applies the effect, possibly upgraded to level II. */

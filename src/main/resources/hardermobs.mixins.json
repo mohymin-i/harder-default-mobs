@@ -8,9 +8,13 @@
 		"BreakDoorGoalMixin",
 		"CreeperAccessor",
 		"LivingEntityMixin",
+		"LootItemAccessor",
+		"LootPoolBuilderAccessor",
 		"MobCategoryMixin",
 		"MobMixin",
-		"VillagerHostilesSensorMixin"
+		"SpiderMixin",
+		"VillagerHostilesSensorMixin",
+		"WitchMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

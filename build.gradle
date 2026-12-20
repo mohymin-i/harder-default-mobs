@@ -25,6 +25,15 @@ processResources {
 	}
 }
 
+jar {
+	def archivesName = project.base.archivesName.get()
+	inputs.property "archivesName", archivesName
+
+	from("LICENSE") {
+		rename { "${it}_$archivesName" }
+	}
+}
+
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 25
 }

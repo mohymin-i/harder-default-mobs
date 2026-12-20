@@ -1,10 +1,6 @@
 package com.hardermobs.mob;
 
 import com.hardermobs.logic.ScaledChance;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -18,8 +14,8 @@ import net.minecraft.world.entity.monster.zombie.Frostbite;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Horse mounts for zombies/skeletons and extra spider jockeys. Entities can't be added to the level
- * from inside the entity-load callback, so requests are queued and handled at the end of the tick.
+ * Horse mounts for zombies/skeletons and extra spider jockeys. The mount or rider is added at the end
+ * of the tick (see {@link EndOfTick}).
  */
 public final class Mounts {
 	/** Entity tag on mounts this mod created, so they can despawn once players leave. */
@@ -29,11 +25,6 @@ public final class Mounts {
 	private static final ScaledChance SPIDER_JOCKEY = new ScaledChance(0.02, 0.10);
 
 	private enum Kind { ZOMBIE_HORSE, SKELETON_HORSE, SPIDER_RIDER }
-
-	private record Request(Mob mob, Kind kind) {
-	}
-
-	private static final Map<ServerLevel, List<Request>> PENDING = new WeakHashMap<>();
 
 	private Mounts() {
 	}
@@ -46,7 +37,7 @@ public final class Mounts {
 		}
 		ScaledChance chance = kind == Kind.SPIDER_RIDER ? SPIDER_JOCKEY : HORSE_MOUNT;
 		if (chance.test(mob.getRandom().nextDouble(), progress)) {
-			PENDING.computeIfAbsent(level, l -> new ArrayList<>()).add(new Request(mob, kind));
+			EndOfTick.schedule(level, () -> addMountOrRider(mob, level, kind));
 		}
 	}
 
@@ -63,21 +54,14 @@ public final class Mounts {
 		return null;
 	}
 
-	public static void onEndLevelTick(ServerLevel level) {
-		List<Request> requests = PENDING.remove(level);
-		if (requests == null) {
+	private static void addMountOrRider(Mob mob, ServerLevel level, Kind kind) {
+		if (!mob.isAlive() || mob.level() != level || mob.isPassenger() || mob.isVehicle()) {
 			return;
 		}
-		for (Request request : requests) {
-			Mob mob = request.mob();
-			if (!mob.isAlive() || mob.level() != level || mob.isPassenger() || mob.isVehicle()) {
-				continue;
-			}
-			switch (request.kind()) {
-				case ZOMBIE_HORSE -> mountHorse(mob, level, EntityTypes.ZOMBIE_HORSE);
-				case SKELETON_HORSE -> mountHorse(mob, level, EntityTypes.SKELETON_HORSE);
-				case SPIDER_RIDER -> addSkeletonRider(mob, level);
-			}
+		switch (kind) {
+			case ZOMBIE_HORSE -> mountHorse(mob, level, EntityTypes.ZOMBIE_HORSE);
+			case SKELETON_HORSE -> mountHorse(mob, level, EntityTypes.SKELETON_HORSE);
+			case SPIDER_RIDER -> addSkeletonRider(mob, level);
 		}
 	}
 
@@ -87,8 +71,8 @@ public final class Mounts {
 			return;
 		}
 		horse.snapTo(rider.getX(), rider.getY(), rider.getZ(), rider.getYRot(), 0.0F);
-		if (!level.noCollision(horse)) {
-			return; // no room for a horse here (caves, tight spaces)
+		if (!hasRoomForRider(level, horse, rider)) {
+			return; // no room for a horse and its rider here (caves, tight spaces)
 		}
 		horse.finalizeSpawn(level, level.getCurrentDifficultyAt(horse.blockPosition()), EntitySpawnReason.JOCKEY, null);
 		if (type == EntityTypes.SKELETON_HORSE) {
@@ -108,13 +92,17 @@ public final class Mounts {
 			return;
 		}
 		skeleton.snapTo(spider.getX(), spider.getY(), spider.getZ(), spider.getYRot(), 0.0F);
+		if (!hasRoomForRider(level, spider, skeleton)) {
+			return; // a rider here would suffocate in the ceiling
+		}
 		skeleton.finalizeSpawn(level, level.getCurrentDifficultyAt(skeleton.blockPosition()), EntitySpawnReason.JOCKEY, null);
 		if (level.addFreshEntity(skeleton)) { // the skeleton is equipped when it loads
 			skeleton.startRiding(spider, true, false);
 		}
 	}
 
-	public static void clear() {
-		PENDING.clear();
+	/** The mount's box stretched up by the rider's height must be free, or the rider suffocates. */
+	private static boolean hasRoomForRider(ServerLevel level, Mob mount, Mob rider) {
+		return level.noCollision(mount, mount.getBoundingBox().expandTowards(0.0, rider.getBbHeight(), 0.0));
 	}
 }

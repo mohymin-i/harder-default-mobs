@@ -77,11 +77,15 @@ public final class WeightedTable<T> {
 		}
 
 		public Builder<T> add(T value, double startWeight, double endWeight) {
-			if (startWeight < 0 || endWeight < 0) {
-				throw new IllegalArgumentException("Negative weight for " + value);
+			if (!isValidWeight(startWeight) || !isValidWeight(endWeight)) {
+				throw new IllegalArgumentException("Weights for " + value + " must be finite and not negative");
 			}
 			entries.add(new Entry<>(value, startWeight, endWeight));
 			return this;
+		}
+
+		private static boolean isValidWeight(double weight) {
+			return weight >= 0 && Double.isFinite(weight);
 		}
 
 		public WeightedTable<T> build() {
