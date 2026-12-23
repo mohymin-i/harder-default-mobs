@@ -23,7 +23,7 @@ Fabric mod for Minecraft 26.4 (unobfuscated, Mojang names), Java 25. Gradle down
 
 Code layout (`src/main/java/com/hardermobs`):
 - `logic/`: pure probability and scaling math, unit-tested without Minecraft.
-- `mob/`: spawn-time gear, effects, mounts and drops. `MobEnhancer` is the entry point.
+- `mob/`: spawn-time gear, effects, mounts and drops. `MobEnhancer` is the entry point. `UndeadGear` (zombies and skeletons), `Illagers`, `NetherMobs` and `OtherMobBuffs` hold each group's rules; `SpawnGear` has the shared enchant-and-never-drop helpers; `ExtraDrops` adds the loot.
 - `combat/RandomCrits`, `day/` (saved day counter), `command/`, `config/`.
 - `loot/ChestLoot`: extra village chest loot (the data table `hardermobs:chests/village_extras`) and no beetroot seeds in chests, through Fabric's `LootTableEvents.MODIFY`.
 - `src/main/resources/data/minecraft/`: overrides of vanilla data (village town centres, and enchantments whose exclusive sets change). They are copies of 26.4's files; copy them again from the new vanilla data when updating Minecraft.

@@ -9,12 +9,24 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.cubemob.MagmaCube;
 import net.minecraft.world.entity.monster.cubemob.Slime;
+import net.minecraft.world.entity.monster.hoglin.Hoglin;
+import net.minecraft.world.entity.monster.illager.Evoker;
+import net.minecraft.world.entity.monster.illager.Pillager;
+import net.minecraft.world.entity.monster.illager.Vindicator;
+import net.minecraft.world.entity.monster.piglin.PiglinBrute;
+import net.minecraft.world.entity.monster.skeleton.WitherSkeleton;
 import net.minecraft.world.entity.monster.spider.Spider;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
@@ -36,9 +48,11 @@ public final class ExtraDrops {
 	public static void drop(Mob mob, ServerLevel level, DamageSource source) {
 		RandomSource random = mob.getRandom();
 		int looting = lootingLevel(level, source);
-		if (MobFamilies.isZombieOrSkeleton(mob)) {
+		if (mob.entityTags().contains(MobEnhancer.PROCESSED_TAG)) {
+			// Zombies, skeletons and piglins (also after converting to zombified piglins) spawn with armor.
 			armorMaterials(mob, level, random, looting);
-		} else if (mob instanceof Creeper creeper) {
+		}
+		if (mob instanceof Creeper creeper) {
 			drop(mob, level, Items.GUNPOWDER, 1 + random.nextInt(2) + (looting > 0 ? random.nextInt(looting + 1) : 0));
 			if (random.nextDouble() < 0.10 + 0.05 * looting) {
 				drop(mob, level, Items.TNT, 1);
@@ -64,8 +78,39 @@ public final class ExtraDrops {
 			if (random.nextDouble() < 0.25 + 0.10 * looting) {
 				drop(mob, level, Items.PHANTOM_MEMBRANE, 1);
 			}
+		} else if (mob instanceof MagmaCube cube) {
+			// Vanilla's magma cream comes from size 2 and up.
+			if (cube.getSize() >= 2) {
+				drop(mob, level, Items.MAGMA_CREAM, random.nextInt(2));
+			}
 		} else if (mob instanceof Slime slime && slime.isTiny()) {
 			drop(mob, level, Items.SLIME_BALL, random.nextInt(2));
+		} else if (mob instanceof Pillager) {
+			chance(mob, level, random, 0.15 + 0.05 * looting, Items.EMERALD);
+		} else if (mob instanceof Vindicator) {
+			chance(mob, level, random, 0.25 + 0.10 * looting, Items.EMERALD);
+		} else if (mob instanceof Evoker) {
+			drop(mob, level, Items.EMERALD, 1 + random.nextInt(2));
+		} else if (mob instanceof Ravager) {
+			drop(mob, level, Items.LEATHER, 1 + random.nextInt(3) + (looting > 0 ? random.nextInt(looting + 1) : 0));
+		} else if (mob instanceof PiglinBrute) {
+			drop(mob, level, Items.GOLD_INGOT, 1 + random.nextInt(2));
+		} else if (mob instanceof ZombifiedPiglin) {
+			chance(mob, level, random, 0.20 + 0.05 * looting, Items.GOLD_NUGGET);
+		} else if (mob instanceof Hoglin) {
+			drop(mob, level, Items.LEATHER, random.nextInt(2));
+		} else if (mob instanceof WitherSkeleton) {
+			chance(mob, level, random, 0.025 + 0.01 * looting, Items.WITHER_SKELETON_SKULL);
+		} else if (mob instanceof Blaze) {
+			chance(mob, level, random, 0.20 + 0.05 * looting, Items.BLAZE_ROD);
+		} else if (mob instanceof Ghast) {
+			chance(mob, level, random, 0.20 + 0.05 * looting, Items.GHAST_TEAR);
+		}
+	}
+
+	private static void chance(Mob mob, ServerLevel level, RandomSource random, double chance, Item item) {
+		if (random.nextDouble() < chance) {
+			drop(mob, level, item, 1);
 		}
 	}
 

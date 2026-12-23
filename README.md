@@ -1,6 +1,6 @@
 # Harder Mobs
 
-Fabric mod for Minecraft Java 26.4 that keeps the overworld dangerous after you have geared up. Vanilla mobs spawn armed, armored, buffed and sometimes mounted or in hordes, and they get stronger as the world ages. Only vanilla items, effects, mobs and mounts are used, so the game still feels like vanilla.
+Fabric mod for Minecraft Java 26.4 that keeps the overworld and the Nether dangerous after you have geared up. Vanilla mobs spawn armed, armored, buffed and sometimes mounted or in hordes, and they get stronger as the world ages. Only vanilla items, effects, mobs and mounts are used, so the game still feels like vanilla.
 
 Mobs **never drop the weapons or armor they spawned with**, so killing them does not flood your inventory with gear. Instead they drop some of the materials their armor was made of, and most hostile mobs drop a little more of their usual loot.
 
@@ -18,7 +18,7 @@ Mobs get stronger with the **day**: the highest overworld day the world has reac
 
 ### Zombies and skeletons
 
-Zombies, husks, drowned, zombie villagers and frostbite; skeletons, strays, bogged and parched. Zombified piglins and wither skeletons are not affected.
+Zombies, husks, drowned, zombie villagers and frostbite; skeletons, strays, bogged and parched. Zombified piglins and wither skeletons are under [Nether mobs](#nether-mobs).
 
 - **30 health** instead of 20.
 - **Armor:** every one wears a helmet: leather, copper, iron, gold, diamond or netherite (the rarest). A gold, diamond or netherite helmet marks an *elite* in a full matching set. The others get each further piece 50% → 90% of the time, in the helmet's material or one tier lower.
@@ -29,6 +29,31 @@ Zombies, husks, drowned, zombie villagers and frostbite; skeletons, strays, bogg
 - **Hordes:** a natural spawn has a 0% → 5% chance to lead a horde of 2–4 → 5–8 more mobs of its own type. Horde members only appear where that mob could spawn naturally, at least 24 blocks from players.
 - **Behavior:** all of them can break wooden doors on Normal and Hard, except drowned. Skeletons hunt villagers the way zombies do.
 - **Drops:** each armor piece they spawned with can drop its material (leather, copper, iron or gold ingot, diamond, netherite scrap), with a Looting bonus.
+
+### Illagers
+
+Pillagers, vindicators, evokers and ravagers, in patrols, outposts, mansions and raids.
+
+- **Weapons:** crossbows and vindicator axes are enchanted 10% → 50% of the time and never drop. Illagers wear no armor, because their model can't show it.
+- **Tipped arrows:** 5% → 30% of pillagers carry 64 tipped arrows (poison, weakness, slowness or harming) and shoot them until they run out.
+- **Evokers** summon 3 vexes per spell on day 0 and 3–5 (4 on average) at full strength.
+- **Potion effects** (permanent): Speed and Resistance for all four, Strength for vindicators and ravagers, Regeneration for evokers.
+- **Drops:** pillagers sometimes drop an emerald, vindicators more often, evokers 1–2 extra emeralds and ravagers 1–3 leather.
+
+### Nether mobs
+
+They are affected in any dimension, so zombified piglins from portals and zoglins in the overworld count too. Weapons and armor are enchanted 10% → 50% of the time and never drop. Each potion effect is rolled separately and is permanent.
+
+| Mob | Changes |
+|---|---|
+| Piglin | More golden armor: each piece 10% → 32.5% of the time instead of vanilla's 10%. The armor drops gold ingots instead. Speed, Strength and Resistance. |
+| Piglin brute | Speed, Strength and Resistance. Drops 1–2 gold ingots. |
+| Zombified piglin | Speed, Strength and Resistance. Sometimes an extra gold nugget. A piglin that zombifies keeps what it had. |
+| Hoglin, zoglin | Speed, Strength and Resistance. Hoglins drop extra leather. |
+| Wither skeleton | Swords from stone up to netherite instead of always stone, from the same table as zombies' weapons. Speed, Strength and Resistance. Skulls drop about twice as often. |
+| Blaze | Speed and Resistance. Sometimes an extra blaze rod. |
+| Ghast | Resistance and Regeneration. Sometimes an extra ghast tear. |
+| Magma cube | Speed and Resistance, kept when they split. Extra magma cream. |
 
 ### Other mobs
 
@@ -59,7 +84,7 @@ Zombies, husks, drowned, zombie villagers and frostbite; skeletons, strays, bogg
 
 ## Which mobs are affected
 
-Every newly spawned or newly loaded mob is processed once. That includes natural spawns, spawners, spawn eggs, `/summon`, structure mobs and mobs saved before the mod was installed. A converted mob (a zombie that becomes a drowned) keeps the gear it had. Items a mob picks up from the ground still drop as in vanilla. Drowned keep their vanilla trident and nautilus shell drops, because they are the only source of tridents.
+Every newly spawned or newly loaded mob is processed once. That includes natural spawns, spawners, spawn eggs, `/summon`, structure mobs and mobs saved before the mod was installed. A converted mob (a zombie that becomes a drowned) keeps the gear it had. Items a mob picks up from the ground still drop as in vanilla, and so do raid and patrol captains' banners. Drowned keep their vanilla trident and nautilus shell drops, because they are the only source of tridents.
 
 ## Commands
 

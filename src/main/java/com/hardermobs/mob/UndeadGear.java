@@ -6,12 +6,8 @@ import com.hardermobs.logic.ScaledChance;
 import com.hardermobs.logic.WeaponTier;
 import com.hardermobs.logic.WeaponType;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.core.Holder;
-import net.minecraft.core.HolderSet;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
@@ -28,15 +24,14 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 /** Weapons, armor, health and effects for the zombie and skeleton families (spec: "Zombies and Skeletons"). */
 public final class UndeadGear {
 	public static final double MAX_HEALTH = 30.0;
 
 	private static final EquipmentSlot[] ARMOR_SLOTS = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-	private static final List<Holder<Potion>> ARROW_POTIONS = List.of(Potions.POISON, Potions.WEAKNESS, Potions.SLOWNESS, Potions.HARMING);
+	/** The tipped arrows skeletons and pillagers can carry. */
+	static final List<Holder<Potion>> ARROW_POTIONS = List.of(Potions.POISON, Potions.WEAKNESS, Potions.SLOWNESS, Potions.HARMING);
 
 	private static final ScaledChance ZOMBIE_SPEED = new ScaledChance(0.05, 0.30);
 	private static final ScaledChance ZOMBIE_STRENGTH = new ScaledChance(0.05, 0.25);
@@ -72,36 +67,36 @@ public final class UndeadGear {
 				if (GearTables.ZOMBIE_ARMED.test(random.nextDouble(), progress)) {
 					weapon = weapon(GearTables.ZOMBIE_WEAPON_TYPE.pick(random.nextDouble(), progress), random, progress);
 				}
-				setGenerated(mob, EquipmentSlot.MAINHAND, weapon);
+				SpawnGear.setGenerated(mob, EquipmentSlot.MAINHAND, weapon);
 			}
 		} else {
 			if (mob.getMainHandItem().isEmpty()) {
-				setGenerated(mob, EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+				SpawnGear.setGenerated(mob, EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
 			}
 			// The melee backup and tipped arrows only make sense next to a bow.
 			boolean hasBow = mob.getMainHandItem().is(Items.BOW);
 			if (GearTables.SKELETON_MELEE_BACKUP.test(random.nextDouble(), progress)) {
 				ItemStack backup = weapon(GearTables.SKELETON_BACKUP_TYPE.pick(random.nextDouble(), progress), random, progress);
-				if (hasBow && setGenerated(mob, EquipmentSlot.OFFHAND, backup)) {
+				if (hasBow && SpawnGear.setGenerated(mob, EquipmentSlot.OFFHAND, backup)) {
 					mob.addTag(MeleeBackup.TAG);
 				}
 			} else if (GearTables.TIPPED_ARROWS.test(random.nextDouble(), progress)) {
 				Holder<Potion> potion = ARROW_POTIONS.get(random.nextInt(ARROW_POTIONS.size()));
 				if (hasBow) {
-					setGenerated(mob, EquipmentSlot.OFFHAND, PotionContents.createItemStack(Items.TIPPED_ARROW, potion));
+					SpawnGear.setGenerated(mob, EquipmentSlot.OFFHAND, PotionContents.createItemStack(Items.TIPPED_ARROW, potion));
 				}
 			}
 		}
 
 		// --- Armor ---
 		ArmorTier helmet = GearTables.HELMET.pick(random.nextDouble(), progress);
-		setGenerated(mob, EquipmentSlot.HEAD, new ItemStack(GearItems.armor(helmet, EquipmentSlot.HEAD)));
+		SpawnGear.setGenerated(mob, EquipmentSlot.HEAD, new ItemStack(GearItems.armor(helmet, EquipmentSlot.HEAD)));
 		for (EquipmentSlot slot : ARMOR_SLOTS) {
 			if (slot == EquipmentSlot.HEAD) {
 				continue;
 			}
 			ArmorTier tier = GearTables.extraPiece(helmet, random.nextDouble(), random.nextDouble(), progress);
-			setGenerated(mob, slot, tier == null ? ItemStack.EMPTY : new ItemStack(GearItems.armor(tier, slot)));
+			SpawnGear.setGenerated(mob, slot, tier == null ? ItemStack.EMPTY : new ItemStack(GearItems.armor(tier, slot)));
 		}
 
 		// --- Enchantments ---
@@ -113,7 +108,7 @@ public final class UndeadGear {
 			}
 			ItemStack stack = mob.getItemBySlot(slot);
 			if (!stack.isEmpty() && !stack.is(Items.TIPPED_ARROW) && !stack.isEnchanted() && random.nextDouble() < enchantChance) {
-				mob.setItemSlot(slot, enchant(stack, enchantLevel, level, random));
+				mob.setItemSlot(slot, SpawnGear.enchant(stack, enchantLevel, level, random));
 			}
 		}
 
@@ -153,15 +148,6 @@ public final class UndeadGear {
 				|| (slot == EquipmentSlot.OFFHAND && !zombie);
 	}
 
-	/** Puts generated gear in a slot unless the slot holds an item the mob must drop. Returns whether it did. */
-	private static boolean setGenerated(Mob mob, EquipmentSlot slot, ItemStack stack) {
-		if (mob.getDropChances().isPreserved(slot)) {
-			return false;
-		}
-		mob.setItemSlot(slot, stack);
-		return true;
-	}
-
 	/**
 	 * Fixes up a mob converted from another zombie or skeleton (husk -> zombie, skeleton -> stray). The
 	 * conversion copies gear, effects and tags, but not door breaking or the skeleton's weapon goal.
@@ -190,12 +176,5 @@ public final class UndeadGear {
 	private static ItemStack weapon(WeaponType type, RandomSource random, double progress) {
 		WeaponTier tier = GearTables.WEAPON_TIER.pick(random.nextDouble(), progress);
 		return new ItemStack(GearItems.weapon(type, tier));
-	}
-
-	private static ItemStack enchant(ItemStack stack, int enchantLevel, ServerLevel level, RandomSource random) {
-		Optional<HolderSet.Named<Enchantment>> allowed = level.registryAccess()
-				.lookupOrThrow(Registries.ENCHANTMENT)
-				.get(EnchantmentTags.ON_MOB_SPAWN_EQUIPMENT);
-		return EnchantmentHelper.enchantItem(random, stack, enchantLevel, level.registryAccess(), allowed);
 	}
 }
