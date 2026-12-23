@@ -733,7 +733,7 @@ public class HarderMobsGameTests {
 			Zombie leader = (Zombie) spawnNatural(helper, EntityTypes.ZOMBIE, new BlockPos(3, 1, 3));
 			Hordes.spawnMembers(leader, helper.getLevel(), 40);
 			helper.runAfterDelay(2, () -> {
-				List<Mob> inside = helper.getLevel().getEntitiesOfClass(Mob.class, roomInterior(helper), mob -> mob != leader);
+				List<Mob> inside = helper.getLevel().getEntitiesOfClass(Mob.class, roomInterior(helper), mob -> !isLeaderOrItsMount(mob, leader));
 				helper.assertTrue(!inside.isEmpty(), "no horde members spawned in the dark room");
 				for (Mob member : inside) {
 					String name = member.getType().toShortString();
@@ -760,7 +760,7 @@ public class HarderMobsGameTests {
 		helper.runAfterDelay(10, () -> {
 			Zombie leader = (Zombie) spawnNatural(helper, EntityTypes.ZOMBIE, new BlockPos(3, 1, 3));
 			Hordes.spawnMembers(leader, helper.getLevel(), 40);
-			List<Mob> inside = helper.getLevel().getEntitiesOfClass(Mob.class, helper.getBounds(), mob -> mob != leader);
+			List<Mob> inside = helper.getLevel().getEntitiesOfClass(Mob.class, helper.getBounds(), mob -> !isLeaderOrItsMount(mob, leader));
 			helper.assertTrue(inside.isEmpty(), inside.size() + " horde members spawned on glowstone");
 			discardHordeArea(helper);
 			helper.succeed();
@@ -1292,6 +1292,11 @@ public class HarderMobsGameTests {
 				}
 			}
 		}
+	}
+
+	/** A natural-spawn leader can roll a mount (2% on day 0), which is not a horde member. */
+	private static boolean isLeaderOrItsMount(Mob mob, Mob leader) {
+		return mob == leader || mob == leader.getVehicle();
 	}
 
 	private static net.minecraft.world.phys.AABB roomInterior(GameTestHelper helper) {
