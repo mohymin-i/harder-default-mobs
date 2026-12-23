@@ -8,14 +8,18 @@ import com.hardermobs.loot.ChestLoot;
 import com.hardermobs.mob.Effects;
 import com.hardermobs.mob.GearItems;
 import com.hardermobs.mob.Hordes;
+import com.hardermobs.mob.Illagers;
 import com.hardermobs.mob.MeleeBackup;
 import com.hardermobs.mob.MobEnhancer;
 import com.hardermobs.mob.MobFamilies;
 import com.hardermobs.mob.Mounts;
+import java.lang.reflect.Method;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.CommandSourceStack;
@@ -31,10 +35,12 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.EnchantmentTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ConversionParams;
@@ -47,8 +53,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.BreakDoorGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RangedBowAttackGoal;
+import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.animal.equine.SkeletonHorse;
 import net.minecraft.world.entity.animal.equine.ZombieHorse;
@@ -58,7 +66,11 @@ import net.minecraft.world.entity.animal.pig.Pig;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.illager.Evoker;
+import net.minecraft.world.entity.monster.illager.Pillager;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.monster.skeleton.Stray;
 import net.minecraft.world.entity.monster.spider.Spider;
@@ -66,10 +78,12 @@ import net.minecraft.world.entity.monster.zombie.Drowned;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownSplashPotion;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -1007,6 +1021,240 @@ public class HarderMobsGameTests {
 		helper.succeed();
 	}
 
+	/** Illagers and nether mobs: effects, gear and the pillagers' tipped arrows follow the day counter. */
+	@GameTest(maxTicks = 100)
+	public void illagerAndNetherOddsMatchSpec(GameTestHelper helper) {
+		int n = 400;
+		withDay(helper, 1000, () -> {
+			checkShares(helper, EntityTypes.PILLAGER, n, Map.of("speed", 0.25, "resistance", 0.25, "tipped arrows", 0.30));
+			checkShares(helper, EntityTypes.VINDICATOR, n, Map.of("speed", 0.25, "strength", 0.25, "resistance", 0.25));
+			checkShares(helper, EntityTypes.EVOKER, n, Map.of("speed", 0.25, "resistance", 0.25, "regeneration", 0.15));
+			checkShares(helper, EntityTypes.RAVAGER, n, Map.of("speed", 0.15, "strength", 0.20, "resistance", 0.25));
+			// Golden helmets: vanilla's 10%, then 25% of the empty slots.
+			checkShares(helper, EntityTypes.PIGLIN, n, Map.of("speed", 0.20, "strength", 0.25, "resistance", 0.25, "adult golden helmet", 0.325));
+			checkShares(helper, EntityTypes.PIGLIN_BRUTE, n, Map.of("speed", 0.15, "strength", 0.20, "resistance", 0.25, "enchanted weapon", 0.50));
+			checkShares(helper, EntityTypes.ZOMBIFIED_PIGLIN, n, Map.of("speed", 0.20, "strength", 0.25, "resistance", 0.25));
+			checkShares(helper, EntityTypes.HOGLIN, n, Map.of("speed", 0.15, "strength", 0.25, "resistance", 0.25));
+			checkShares(helper, EntityTypes.ZOGLIN, n, Map.of("speed", 0.15, "strength", 0.25, "resistance", 0.25));
+			checkShares(helper, EntityTypes.WITHER_SKELETON, n, Map.of(
+					"speed", 0.25, "strength", 0.25, "resistance", 0.25, "stone sword", 0.10, "enchanted weapon", 0.50));
+			checkShares(helper, EntityTypes.BLAZE, n, Map.of("speed", 0.20, "resistance", 0.25));
+			checkShares(helper, EntityTypes.GHAST, n, Map.of("resistance", 0.25, "regeneration", 0.20));
+			checkShares(helper, EntityTypes.MAGMA_CUBE, n, Map.of("speed", 0.20, "resistance", 0.20));
+		});
+		withDay(helper, 0, () -> {
+			checkShares(helper, EntityTypes.PILLAGER, n, Map.of("tipped arrows", 0.05, "speed", 0.05));
+			checkShares(helper, EntityTypes.PIGLIN, n, Map.of("adult golden helmet", 0.10, "speed", 0.0));
+			checkShares(helper, EntityTypes.WITHER_SKELETON, n, Map.of("stone sword", 0.35, "enchanted weapon", 0.10));
+			checkShares(helper, EntityTypes.MAGMA_CUBE, n, Map.of("speed", 0.0));
+		});
+		helper.succeed();
+	}
+
+	/** Illagers' and nether mobs' weapons and armor never drop; piglins' golden armor drops gold ingots instead. */
+	@GameTest(maxTicks = 100)
+	public void illagerAndNetherGearNeverDrops(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+		int[] piglinIngots = {0};
+		withDay(helper, 1000, () -> {
+			for (EntityType<? extends Mob> type : List.of(EntityTypes.PILLAGER, EntityTypes.VINDICATOR, EntityTypes.PIGLIN,
+					EntityTypes.PIGLIN_BRUTE, EntityTypes.ZOMBIFIED_PIGLIN, EntityTypes.WITHER_SKELETON)) {
+				String name = type.toShortString();
+				for (int i = 0; i < 150; i++) {
+					Mob mob = spawnNatural(helper, type);
+					helper.assertTrue(mob.entityTags().contains(MobEnhancer.PROCESSED_TAG), name + " was not processed");
+					for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+						// A patrol captain's banner keeps its guaranteed drop.
+						if (!mob.getItemBySlot(slot).isEmpty() && !mob.getDropChances().isPreserved(slot)) {
+							helper.assertTrue(mob.getDropChances().byEquipment(slot) == 0.0F, name + " could drop its " + slot + ": " + mob.getItemBySlot(slot));
+						}
+					}
+					if (mob.getOffhandItem().is(Items.TIPPED_ARROW)) {
+						helper.assertTrue(mob.getOffhandItem().getCount() == Illagers.TIPPED_ARROW_STACK, name + " has " + mob.getOffhandItem().getCount() + " tipped arrows");
+					}
+					if (type == EntityTypes.WITHER_SKELETON) {
+						helper.assertTrue(mob.getMainHandItem().is(ItemTags.SWORDS), "wither skeleton holds " + mob.getMainHandItem());
+					}
+					mob.hurtServer(level, level.damageSources().playerAttack(player), 10_000F);
+					mob.discard();
+				}
+				for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(4))) {
+					ItemStack stack = drop.getItem();
+					helper.assertTrue(!stack.is(Items.CROSSBOW) && !stack.is(Items.TIPPED_ARROW) && !stack.is(ItemTags.SWORDS) && !stack.is(ItemTags.AXES)
+							&& !stack.is(ItemTags.SPEARS) && tierOf(stack.getItem()) == null, name + " dropped spawn gear: " + stack);
+					if (type == EntityTypes.PIGLIN && stack.is(Items.GOLD_INGOT)) {
+						piglinIngots[0] += stack.getCount();
+					}
+					drop.discard();
+				}
+			}
+		});
+		// 150 piglins, 80% adults, 32.5% per slot, 25% per piece: ~39 ingots (standard deviation ~5.4).
+		helper.assertTrue(piglinIngots[0] >= 15 && piglinIngots[0] <= 70, "gold ingots from piglin armor: " + piglinIngots[0]);
+		helper.killAllEntities();
+		helper.succeed();
+	}
+
+	/** A pillager loads the tipped arrows in its off hand into its crossbow, one per shot, and shoots them. */
+	@GameTest
+	public void pillagersShootTheirTippedArrows(GameTestHelper helper) {
+		ServerLevel level = helper.getLevel();
+		Pillager pillager = (Pillager) spawnNatural(helper, EntityTypes.PILLAGER);
+		ItemStack crossbow = new ItemStack(Items.CROSSBOW);
+		pillager.setItemSlot(EquipmentSlot.MAINHAND, crossbow);
+		ItemStack arrows = PotionContents.createItemStack(Items.TIPPED_ARROW, Potions.SLOWNESS);
+		arrows.setCount(Illagers.TIPPED_ARROW_STACK);
+		pillager.setItemSlot(EquipmentSlot.OFFHAND, arrows);
+		Pig target = helper.spawn(EntityTypes.PIG, new BlockPos(5, 2, 1));
+		target.setNoAi(true);
+		crossbow.getItem().onUseTick(level, pillager, crossbow, 0); // fully drawn: loads a projectile
+		helper.assertTrue(CrossbowItem.isCharged(crossbow), "crossbow did not load");
+		helper.assertTrue(pillager.getOffhandItem().getCount() == Illagers.TIPPED_ARROW_STACK - 1,
+				"loading left " + pillager.getOffhandItem().getCount() + " tipped arrows");
+		pillager.performRangedAttack(target, 1.0F);
+		List<Arrow> shot = level.getEntitiesOfClass(Arrow.class, helper.getBounds().inflate(4));
+		helper.assertTrue(shot.size() == 1, shot.size() + " arrows shot");
+		PotionContents contents = shot.getFirst().getPickupItemStackOrigin().get(DataComponents.POTION_CONTENTS);
+		helper.assertTrue(contents != null && contents.is(Potions.SLOWNESS), "pillager shot a plain arrow");
+		shot.forEach(Arrow::discard);
+		pillager.discard();
+		target.discard();
+		helper.succeed();
+	}
+
+	/** Evokers summon 3 vexes per spell on day 0, and 3-5 (4 on average) at the max day. */
+	@GameTest(maxTicks = 40)
+	public void evokersSummonMoreVexesLater(GameTestHelper helper) throws ReflectiveOperationException {
+		Evoker evoker = (Evoker) spawnNatural(helper, EntityTypes.EVOKER);
+		evoker.setNoAi(true);
+		Goal summon = evoker.getGoalSelector().getAvailableGoals().stream().map(WrappedGoal::getGoal)
+				.filter(goal -> goal.getClass().getSimpleName().equals("EvokerSummonSpellGoal"))
+				.findFirst().orElseThrow();
+		Method cast = summon.getClass().getDeclaredMethod("performSpellCasting");
+		cast.setAccessible(true);
+		int[] early = new int[6];
+		int[] late = new int[6];
+		for (int[] counts : List.of(early, late)) {
+			withDay(helper, counts == early ? 0 : 1000, () -> {
+				for (int i = 0; i < 200; i++) {
+					try {
+						cast.invoke(summon);
+					} catch (ReflectiveOperationException e) {
+						throw new IllegalStateException(e);
+					}
+					List<Vex> vexes = helper.getLevel().getEntitiesOfClass(Vex.class, helper.getBounds().inflate(6));
+					counts[Math.min(vexes.size(), 5)]++;
+					vexes.forEach(Vex::discard);
+				}
+			});
+		}
+		helper.assertTrue(early[3] == 200, "day-0 spells: " + java.util.Arrays.toString(early) + " (index = vexes)");
+		int total = 3 * late[3] + 4 * late[4] + 5 * late[5];
+		helper.assertTrue(late[3] + late[4] + late[5] == 200 && late[5] > 0, "max-day spells: " + java.util.Arrays.toString(late));
+		// 200 spells of 3 + two 50% rolls: 800 vexes, standard deviation 10.
+		helper.assertTrue(total >= 755 && total <= 845, "max-day vexes: " + total);
+		evoker.discard();
+		helper.succeed();
+	}
+
+	/** A piglin that zombifies in the overworld keeps its gear, which still never drops, and its effects. It is not rolled again. */
+	@GameTest(maxTicks = 100)
+	public void zombifiedPiglinsKeepTheirPiglinGear(GameTestHelper helper) {
+		Piglin[] found = {null};
+		withDay(helper, 1000, () -> {
+			for (int i = 0; i < 40 && found[0] == null; i++) {
+				Piglin piglin = spawnNatural(helper, EntityTypes.PIGLIN, SPAWN, mob -> mob.setBaby(false));
+				if (!piglin.getMainHandItem().isEmpty() && !piglin.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && !piglin.getActiveEffects().isEmpty()) {
+					found[0] = piglin;
+				} else {
+					piglin.discard();
+				}
+			}
+		});
+		Piglin piglin = found[0];
+		helper.assertTrue(piglin != null, "no armed piglin with a helmet and an effect in 40 spawns");
+		Map<EquipmentSlot, ItemStack> gear = new EnumMap<>(EquipmentSlot.class);
+		for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+			gear.put(slot, piglin.getItemBySlot(slot).copy());
+		}
+		Set<Holder<MobEffect>> effects = new HashSet<>(piglin.getActiveEffectsMap().keySet());
+		piglin.setTimeInOverworld(1000); // converts on its next AI step
+		helper.succeedWhen(() -> {
+			List<ZombifiedPiglin> converted = helper.getLevel().getEntitiesOfClass(ZombifiedPiglin.class, helper.getBounds().inflate(4));
+			helper.assertTrue(converted.size() == 1, "piglin has not converted");
+			ZombifiedPiglin zombified = converted.getFirst();
+			helper.assertTrue(zombified.entityTags().contains(MobEnhancer.PROCESSED_TAG), "converted piglin lost its processed tag");
+			for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+				helper.assertTrue(ItemStack.matches(zombified.getItemBySlot(slot), gear.get(slot)), slot + " changed: " + zombified.getItemBySlot(slot));
+				if (!gear.get(slot).isEmpty()) {
+					helper.assertTrue(zombified.getDropChances().byEquipment(slot) == 0.0F, "converted piglin could drop its " + slot);
+				}
+			}
+			helper.assertTrue(zombified.getActiveEffectsMap().keySet().containsAll(effects), "converted piglin lost effects: " + zombified.getActiveEffects());
+			zombified.discard();
+		});
+	}
+
+	/** Extra loot for illagers and nether mobs on player kills. Bounds are about 4.5 standard deviations. */
+	@GameTest(maxTicks = 100)
+	public void illagersAndNetherMobsDropBetterLoot(GameTestHelper helper) {
+		int n = 300;
+		// Vanilla pillagers drop no emeralds; the mod drops one 15% of the time.
+		int emeralds = killAndCount(helper, EntityTypes.PILLAGER, n, Items.EMERALD, mob -> {
+		});
+		helper.assertTrue(emeralds >= 17 && emeralds <= 73, "emeralds from " + n + " pillagers: " + emeralds);
+		// Vanilla: 0-1 emerald (mean 0.5); the mod adds one 25% of the time (mean 0.75).
+		emeralds = killAndCount(helper, EntityTypes.VINDICATOR, n, Items.EMERALD, mob -> {
+		});
+		helper.assertTrue(emeralds >= 173 && emeralds <= 277, "emeralds from " + n + " vindicators: " + emeralds);
+		// Vanilla: 0-1 emerald; the mod adds 1-2 (mean 2 in all).
+		emeralds = killAndCount(helper, EntityTypes.EVOKER, n, Items.EMERALD, mob -> {
+		});
+		helper.assertTrue(emeralds >= 545 && emeralds <= 655, "emeralds from " + n + " evokers: " + emeralds);
+		// Vanilla ravagers drop only a saddle; the mod adds 1-3 leather.
+		int leather = killAndCount(helper, EntityTypes.RAVAGER, n, Items.LEATHER, mob -> {
+		});
+		helper.assertTrue(leather >= 537 && leather <= 663, "leather from " + n + " ravagers: " + leather);
+		// Vanilla brutes drop nothing; the mod adds 1-2 gold ingots.
+		int ingots = killAndCount(helper, EntityTypes.PIGLIN_BRUTE, n, Items.GOLD_INGOT, mob -> {
+		});
+		helper.assertTrue(ingots >= 411 && ingots <= 489, "gold ingots from " + n + " piglin brutes: " + ingots);
+		// Vanilla: 0-1 gold nugget (mean 0.5); the mod adds one 20% of the time (mean 0.7).
+		int nuggets = killAndCount(helper, EntityTypes.ZOMBIFIED_PIGLIN, n, Items.GOLD_NUGGET, mob -> {
+		});
+		helper.assertTrue(nuggets >= 160 && nuggets <= 260, "gold nuggets from " + n + " zombified piglins: " + nuggets);
+		// Vanilla adult hoglins: 0-1 leather; the mod adds 0-1 (mean 1).
+		leather = killAndCount(helper, EntityTypes.HOGLIN, n, Items.LEATHER, mob -> mob.setBaby(false));
+		helper.assertTrue(leather >= 245 && leather <= 355, "leather from " + n + " hoglins: " + leather);
+		// Vanilla: 0-1 blaze rod and 0-1 ghast tear (mean 0.5); the mod adds one 20% of the time (mean 0.7).
+		int rods = killAndCount(helper, EntityTypes.BLAZE, n, Items.BLAZE_ROD, mob -> {
+		});
+		helper.assertTrue(rods >= 160 && rods <= 260, "blaze rods from " + n + " blazes: " + rods);
+		int tears = killAndCount(helper, EntityTypes.GHAST, n, Items.GHAST_TEAR, mob -> {
+		});
+		helper.assertTrue(tears >= 160 && tears <= 260, "ghast tears from " + n + " ghasts: " + tears);
+		// Vanilla medium magma cubes: one magma cream 25% of the time; the mod adds 0-1 (mean 0.75).
+		int cream = killAndCount(helper, EntityTypes.MAGMA_CUBE, n, Items.MAGMA_CREAM, mob -> mob.setSize(2, true));
+		helper.assertTrue(cream >= 173 && cream <= 277, "magma cream from " + n + " medium magma cubes: " + cream);
+		// Tiny magma cubes drop no slimeballs (they are not slimes).
+		int slimeballs = killAndCount(helper, EntityTypes.MAGMA_CUBE, n, Items.SLIME_BALL, mob -> mob.setSize(1, true));
+		helper.assertTrue(slimeballs == 0, "tiny magma cubes dropped " + slimeballs + " slimeballs");
+		helper.killAllEntities(); // the magma cubes' splits
+		helper.succeed();
+	}
+
+	/** Wither skeletons drop a skull 5% of the time (vanilla 2.5%), on player kills without Looting. */
+	@GameTest(maxTicks = 100)
+	public void witherSkeletonsDropMoreSkulls(GameTestHelper helper) {
+		int n = 1500;
+		int skulls = killAndCount(helper, EntityTypes.WITHER_SKELETON, n, Items.WITHER_SKELETON_SKULL, mob -> {
+		});
+		// Expected 75, standard deviation 8.4. Vanilla alone would average 37.5.
+		helper.assertTrue(skulls >= 45 && skulls <= 110, "skulls from " + n + " wither skeletons: " + skulls);
+		helper.succeed();
+	}
+
 	// --- helpers ---
 
 	private static Mob spawnNatural(GameTestHelper helper, EntityType<? extends Mob> type) {
@@ -1111,6 +1359,7 @@ public class HarderMobsGameTests {
 			T mob = spawnNatural(helper, type, SPAWN, beforeAdd);
 			mob.hurtServer(level, level.damageSources().playerAttack(player), 10_000F);
 			helper.assertTrue(mob.isDeadOrDying(), type.toShortString() + " survived");
+			mob.discard(); // the loot has dropped; a corpse (a ghast is 4 blocks wide) could reach into a neighbouring test
 		}
 		int count = 0;
 		for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, helper.getBounds().inflate(4))) {
@@ -1182,6 +1431,9 @@ public class HarderMobsGameTests {
 			case "charged" -> ((Creeper) mob).isPowered();
 			case "melee backup" -> MeleeBackup.isMeleeWeapon(mob.getOffhandItem()) && MeleeBackup.hasBackup(mob);
 			case "tipped arrows" -> mob.getOffhandItem().is(Items.TIPPED_ARROW);
+			case "enchanted weapon" -> mob.getMainHandItem().isEmpty() ? null : mob.getMainHandItem().isEnchanted();
+			case "stone sword" -> mob.getMainHandItem().is(Items.STONE_SWORD);
+			case "adult golden helmet" -> mob.isBaby() ? null : mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET);
 			case "enchanted non-elite helmet" -> {
 				ArmorTier tier = tierOf(mob.getItemBySlot(EquipmentSlot.HEAD).getItem());
 				yield tier == null || tier.isElite() ? null : mob.getItemBySlot(EquipmentSlot.HEAD).isEnchanted();

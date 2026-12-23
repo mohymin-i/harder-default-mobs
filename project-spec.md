@@ -7,7 +7,7 @@
   1. *Vanilla feel.* Only vanilla items, potion effects, mobs and mounts are used. Nothing new is added to the game.
   2. *Gear never drops.* Weapons and armor a mob spawns with never drop. Items a mob picks up from the ground still drop as in vanilla, and generated gear never replaces them (this matters for mobs saved before the mod was installed, which may hold a player's gear). One exception: drowned keep vanilla's trident and nautilus shell drop chances, because drowned are the only source of tridents.
   3. *It gets harder over time.* The day counter (below) slowly makes mobs stronger.
-- **Which spawns are affected:** every newly spawned or newly loaded mob of an affected type is processed **once** and then marked as done. This covers natural spawns, spawners, spawn eggs, `/summon`, structure mobs, and mobs already saved in a world from before the mod was installed. Mobs that came from a conversion (for example a zombie turning into a drowned) keep the gear they already had, and start at full health as in vanilla. A mob that converts into an unaffected type (a cured zombie villager) loses its "processed" mark and the mod's potion effects, so it is geared up again if it is ever converted back.
+- **Which spawns are affected:** every newly spawned or newly loaded mob of an affected type (the mobs in the sections below) is processed **once** and then marked as done. This covers natural spawns, spawners, spawn eggs, `/summon`, structure mobs, and mobs already saved in a world from before the mod was installed. Mobs that came from a conversion (for example a zombie turning into a drowned) keep the gear they already had, and start at full health as in vanilla. A mob that converts into an unaffected type (a cured zombie villager) loses its "processed" mark and the mod's potion effects, so it is geared up again if it is ever converted back.
 
 ## Day Counter & Scaling ##
 - **Day** = the highest overworld day the world has reached (`dayTime / 24000`). It is saved with the world and never goes down, so `/time set` cannot lower it.
@@ -21,8 +21,8 @@
 - **Config** (`config/hardermobs.json`): `maxScalingDay`, `monsterCapMultiplierAtMax`, `enableMounts`, `enableHordes`, `enableRandomCrits`.
 
 ## Zombies and Skeletons ##
-- **Zombie family:** Zombie, Husk, Drowned, Zombie Villager, Frostbite. (Zombified Piglins are not included.)
-- **Skeleton family:** Skeleton, Stray, Bogged, Parched. (Wither Skeletons are not included.)
+- **Zombie family:** Zombie, Husk, Drowned, Zombie Villager, Frostbite. (Zombified Piglins are nether mobs; see Nether Mobs.)
+- **Skeleton family:** Skeleton, Stray, Bogged, Parched. (Wither Skeletons are nether mobs; see Nether Mobs.)
 
 ### Calculation Order ###
 The probabilities are calculated in this order: spawning, weapons, armor, potion effects.
@@ -142,9 +142,63 @@ Spider and Cave Spider.
 - **Drops** (player kills, on top of vanilla's 0–1 membrane): 25% chance of 1 more phantom membrane, +10% per Looting level.
 
 ## Slimes ##
-Slimes only; magma cubes are nether mobs (see Future Work).
+Slimes only; magma cubes are nether mobs (see Nether Mobs).
 - **Effects** (infinite): Speed I at 0% → 20%; Resistance I at 0% → 20%. Each has a 0% → 25% chance to be level II. When a slime splits, the smaller slimes inherit its effects (vanilla copies effects on split).
 - **Drops** (player kills): the smallest slimes drop 0–1 more slimeball.
+
+## Illagers ##
+Pillagers, vindicators, evokers and ravagers, wherever they spawn: patrols, pillager outposts, woodland mansions and raids. Illusioners and vexes are not affected.
+- **No armor.** The illager model doesn't draw armor, so illagers get none.
+- **Weapons:** the pillager's crossbow and the vindicator's iron axe get the weapon enchantment roll (10% → 50%, at enchanting power 5 → 30) unless vanilla already enchanted them, and never drop. Raid illagers are enchanted by vanilla before the mod processes them, so their weapons count as already enchanted. A patrol or raid captain's ominous banner keeps vanilla's guaranteed drop.
+- **Tipped arrows:** 5% → 30% of pillagers carry a stack of 64 tipped arrows in the off hand: Poison, Weakness, Slowness or Harming, with equal odds (the skeletons' table). A crossbow uses up the arrow it loads, unlike a skeleton's bow, so the pillager loads one per shot and shoots plain arrows once the stack runs out. The arrows never drop.
+- **Evokers summon more vexes:** each summon spell calls up vanilla's 3 vexes plus two separate 0% → 50% rolls for one more each. That is 3 on day 0 and 3–5 (4 on average) at the max day. Vanilla's cap still applies: the evoker only starts the spell when a random number from 1 to 8 is higher than the number of vexes within 16 blocks. Only evokers the mod has processed summon extra vexes.
+- **Effects** (infinite, ambient). Each effect is rolled separately and has a 0% → 25% chance to be level II.
+
+  | Effect         | Pillager | Vindicator | Evoker   | Ravager  |
+  |----------------|----------|------------|----------|----------|
+  | Speed I        | 5% → 25% | 5% → 25%   | 5% → 25% | 0% → 15% |
+  | Strength I     | -        | 5% → 25%   | -        | 0% → 20% |
+  | Resistance I   | 5% → 25% | 5% → 25%   | 5% → 25% | 5% → 25% |
+  | Regeneration I | -        | -          | 0% → 15% | -        |
+
+- **Drops** (player kills, on top of vanilla):
+  - Pillager: 15% chance of 1 emerald, +5% per Looting level. (Vanilla: only a captain's ominous bottle.)
+  - Vindicator: 25% chance of 1 more emerald, +10% per Looting level. (Vanilla: 0–1.)
+  - Evoker: +1–2 emeralds. (Vanilla: a totem of undying and 0–1 emerald.)
+  - Ravager: 1–3 leather, plus up to 1 more per Looting level. (Vanilla: a saddle.)
+
+## Nether Mobs ##
+Piglins, piglin brutes, zombified piglins, hoglins, zoglins, wither skeletons, blazes, ghasts and magma cubes, in any dimension (zombified piglins from nether portals and zoglins in the overworld included). Happy ghasts are not affected.
+- **Piglins:**
+  - **More golden armor.** Vanilla gives each armor piece of an adult piglin a 10% chance. Each slot an adult is left without gets another 0% → 25% chance of a golden piece, so 10% → 32.5% per slot. Babies get no armor, as in vanilla.
+  - Their weapon (crossbow, golden sword or golden spear) and armor get the enchantment roll (10% → 50%, power 5 → 30) and never drop. The off hand is left alone: piglins hold the gold they are admiring there.
+- **Piglin brutes and zombified piglins:** the golden axe, sword or spear gets the enchantment roll and never drops.
+- **Wither skeletons:** vanilla's stone sword is replaced by a sword in a material from the weapon-material table (see Zombies and Skeletons, Weapons). It gets the enchantment roll and never drops.
+- **Conversions:** a piglin that turns into a zombified piglin, or a hoglin that turns into a zoglin, keeps its gear and effects and is not rolled again.
+- **Unchanged:** ghast fireballs keep their vanilla explosion power, and blazes still fire 3 fireballs per volley.
+- **Effects** (infinite, ambient). Each effect is rolled separately and has a 0% → 25% chance to be level II. Zombified piglins, zoglins and wither skeletons are undead and get no Regeneration roll.
+
+  | Mob                  | Speed I  | Strength I | Resistance I | Regeneration I |
+  |----------------------|----------|------------|--------------|----------------|
+  | Piglin               | 0% → 20% | 5% → 25%   | 5% → 25%     | -              |
+  | Piglin brute         | 0% → 15% | 0% → 20%   | 5% → 25%     | -              |
+  | Zombified piglin     | 0% → 20% | 5% → 25%   | 5% → 25%     | -              |
+  | Hoglin, zoglin       | 0% → 15% | 5% → 25%   | 5% → 25%     | -              |
+  | Wither skeleton      | 5% → 25% | 5% → 25%   | 5% → 25%     | -              |
+  | Blaze                | 0% → 20% | -          | 5% → 25%     | -              |
+  | Ghast                | -        | -          | 5% → 25%     | 0% → 20%       |
+  | Magma cube           | 0% → 20% | -          | 0% → 20%     | -              |
+
+  As with slimes, the smaller cubes a magma cube splits into inherit its effects.
+- **Drops** (player kills, on top of vanilla; babies drop no loot in vanilla, so these are for adults):
+  - Piglin: each golden armor piece it spawned with can drop a gold ingot (25%, +5% per Looting level), as for zombies. This carries over to a zombified piglin it turns into.
+  - Piglin brute: 1–2 gold ingots. (Vanilla: nothing.)
+  - Zombified piglin: 20% chance of 1 more gold nugget, +5% per Looting level.
+  - Hoglin: 0–1 more leather. Zoglins get nothing extra.
+  - Wither skeleton: a second skull roll at vanilla's odds (2.5%, +1% per Looting level), which about doubles the skull rate.
+  - Blaze: 20% chance of 1 more blaze rod, +5% per Looting level.
+  - Ghast: 20% chance of 1 more ghast tear, +5% per Looting level.
+  - Magma cube: cubes of size 2 and up drop 0–1 more magma cream. (Vanilla: one cream 25% of the time, from the same sizes.)
 
 ## Golems ##
 **Iron golems.** All villager-spawned iron golems spawn with these potion effects, for an infinite duration:
@@ -209,5 +263,4 @@ Chest loot is rolled when a chest is first opened, so these changes also reach u
 - **How:** the built-in data pack overrides seven vanilla enchantment files, `data/minecraft/enchantment/{sharpness,smite,protection,fire_protection,blast_protection,projectile_protection,infinity}.json`. They are copies of 26.4's files with only `exclusive_set` changed: Sharpness and Smite use `#hardermobs:exclusive_set/damage` (vanilla's damage set without the two of them), and the four protections and Infinity have none. Two enchantments conflict if either one's exclusive set holds the other, so Mending, which has no exclusive set, needs no change. When updating Minecraft, copy these files from the new vanilla data again. A data pack that overrides the same files takes priority.
 
 ## Future Work (not yet implemented) ##
-- Illagers (pillagers, vindicators, evokers, ravagers) and nether mobs (including magma cubes): buffs and better loot.
 - Ambush spawn patterns (hordes are done).

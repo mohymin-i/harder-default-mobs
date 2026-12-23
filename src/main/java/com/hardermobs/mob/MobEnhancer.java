@@ -11,14 +11,27 @@ import net.minecraft.world.entity.animal.golem.IronGolem;
 import net.minecraft.world.entity.animal.golem.SnowGolem;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Blaze;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.ElderGuardian;
 import net.minecraft.world.entity.monster.Enderman;
+import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Phantom;
+import net.minecraft.world.entity.monster.Ravager;
 import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.Zoglin;
+import net.minecraft.world.entity.monster.cubemob.MagmaCube;
 import net.minecraft.world.entity.monster.cubemob.Slime;
+import net.minecraft.world.entity.monster.hoglin.Hoglin;
+import net.minecraft.world.entity.monster.illager.Evoker;
+import net.minecraft.world.entity.monster.illager.Pillager;
+import net.minecraft.world.entity.monster.illager.Vindicator;
+import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.piglin.PiglinBrute;
+import net.minecraft.world.entity.monster.skeleton.WitherSkeleton;
 import net.minecraft.world.entity.monster.spider.Spider;
 import net.minecraft.world.entity.monster.warden.Warden;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -89,12 +102,36 @@ public final class MobEnhancer {
 				OtherMobBuffs.witch(witch, progress);
 			} else if (mob instanceof Phantom phantom) {
 				OtherMobBuffs.phantom(phantom, progress);
+			} else if (mob instanceof MagmaCube cube) {
+				NetherMobs.magmaCube(cube, progress);
 			} else if (mob instanceof Slime slime) {
 				OtherMobBuffs.slime(slime, progress);
 			} else if (mob instanceof IronGolem golem) {
 				OtherMobBuffs.ironGolem(golem);
 			} else if (mob instanceof SnowGolem golem) {
 				OtherMobBuffs.snowGolem(golem);
+			} else if (mob instanceof Pillager pillager) {
+				Illagers.pillager(pillager, level, progress);
+			} else if (mob instanceof Vindicator vindicator) {
+				Illagers.vindicator(vindicator, level, progress);
+			} else if (mob instanceof Evoker evoker) {
+				Illagers.evoker(evoker, progress);
+			} else if (mob instanceof Ravager ravager) {
+				Illagers.ravager(ravager, progress);
+			} else if (mob instanceof Piglin piglin) {
+				NetherMobs.piglin(piglin, level, progress);
+			} else if (mob instanceof PiglinBrute brute) {
+				NetherMobs.piglinBrute(brute, level, progress);
+			} else if (mob instanceof ZombifiedPiglin zombifiedPiglin) {
+				NetherMobs.zombifiedPiglin(zombifiedPiglin, level, progress);
+			} else if (mob instanceof Hoglin || mob instanceof Zoglin) {
+				NetherMobs.hoglin(mob, progress);
+			} else if (mob instanceof WitherSkeleton skeleton) {
+				NetherMobs.witherSkeleton(skeleton, level, progress);
+			} else if (mob instanceof Blaze blaze) {
+				NetherMobs.blaze(blaze, progress);
+			} else if (mob instanceof Ghast ghast) {
+				NetherMobs.ghast(ghast, progress);
 			} else {
 				OtherMobBuffs.boss(mob);
 			}
@@ -117,7 +154,25 @@ public final class MobEnhancer {
 				|| mob instanceof WitherBoss
 				|| mob instanceof EnderDragon
 				|| mob instanceof Warden
-				|| mob instanceof ElderGuardian;
+				|| mob instanceof ElderGuardian
+				|| isIllagerOrNetherMob(mob);
+	}
+
+	/** Spec sections "Illagers" and "Nether Mobs". (Magma cubes are not slimes: both extend AbstractCubeMob.) */
+	private static boolean isIllagerOrNetherMob(Mob mob) {
+		return mob instanceof Pillager
+				|| mob instanceof Vindicator
+				|| mob instanceof Evoker
+				|| mob instanceof Ravager
+				|| mob instanceof Piglin
+				|| mob instanceof PiglinBrute
+				|| mob instanceof ZombifiedPiglin
+				|| mob instanceof Hoglin
+				|| mob instanceof Zoglin
+				|| mob instanceof WitherSkeleton
+				|| mob instanceof Blaze
+				|| mob instanceof Ghast
+				|| mob instanceof MagmaCube;
 	}
 
 	private static boolean isNaturalSpawn(@Nullable EntitySpawnReason reason) {
