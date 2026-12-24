@@ -1,12 +1,12 @@
 # Harder Mobs
 
-Fabric mod for Minecraft Java 26.4 that keeps the overworld and the Nether dangerous after you have geared up. Vanilla mobs spawn armed, armored, buffed and sometimes mounted or in hordes, and they get stronger as the world ages. Only vanilla items, effects, mobs and mounts are used, so the game still feels like vanilla.
+Fabric mod for Minecraft Java 26.4.1 that keeps the overworld and the Nether dangerous after you have geared up. Vanilla mobs spawn armed, armored, buffed and sometimes mounted or in hordes, and they get stronger as the world ages. Only vanilla items, effects, mobs and mounts are used, so the game still feels like vanilla.
 
 Mobs **never drop the weapons or armor they spawned with**, so killing them does not flood your inventory with gear. Instead they drop some of the materials their armor was made of, and most hostile mobs drop a little more of their usual loot.
 
 ## Installing
 
-- Requires Minecraft 26.4, Fabric Loader 0.20.1 or newer, Fabric API and Java 25.
+- Requires Minecraft 26.4.1 (any 26.4.x release loads it), Fabric Loader 0.20.1 or newer, Fabric API and Java 25.
 - Put the jar in the `mods` folder of the server, or of your game for singleplayer.
 - Everything runs on the server. Players joining a server do not need the mod.
 

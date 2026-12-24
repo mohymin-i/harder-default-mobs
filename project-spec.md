@@ -1,7 +1,7 @@
 # Harder Mobs — Project Spec
 
 ## Overview ##
-- **Platform:** Fabric, Minecraft 26.4, Java 25. Mod id `hardermobs`.
+- **Platform:** Fabric, Minecraft 26.4.1, Java 25. Mod id `hardermobs`.
 - **Where it runs:** everything happens on the server. It works in singleplayer and on dedicated servers; players joining a server do not need the mod installed.
 - **Ground rules**
   1. *Vanilla feel.* Only vanilla items, potion effects, mobs and mounts are used. Nothing new is added to the game.
